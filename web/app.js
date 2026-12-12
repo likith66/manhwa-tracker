@@ -52,14 +52,17 @@
     items = store('cache') || [];
     render();
     note(items.length ? '' : 'Opening your sheet…');
+    if (!items.length) showLoading('Opening your sheet…');
     api('list').then(function (r) {
       if (r.version !== 3) throw new Error('Update Code.gs in Apps Script and deploy a new version.');
+      hideLoading();
       items = r.items;
       cache();
       render();
       note(items.length ? '' : 'Your sheet is empty. Use “Import a list” at the bottom, or Add.');
       check(false);
     }).catch(function (e) {
+      hideLoading();
       note('Could not open your sheet: ' + e.message);
       if (e.message === 'Wrong passphrase') { store('key', ''); store('cache', []); start(); openGate(); }
     });
@@ -532,7 +535,11 @@
     openGate();
   };
   $('#add').onclick = function () { open(null); };
-  $('#check').onclick = function () { check(true); };
+  $('#check').onclick = function () {
+    showLoading('Looking for new chapters…');
+    $('#background').hidden = false; // the fetch takes minutes, so never trap anyone here
+    check(true);
+  };
   $('#search').oninput = render;
 
   /* ---------- library and schedule ---------- */
