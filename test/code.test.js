@@ -29,7 +29,7 @@ function load() {
     SpreadsheetApp: { getActiveSpreadsheet: () => ({ getSheetByName: () => sheet }) },
     LockService: { getScriptLock: () => ({ waitLock() {}, releaseLock() {} }) },
     PropertiesService: { getScriptProperties: () => ({ getProperty: () => 'secret' }) },
-    ContentService: { MimeType: {}, createTextOutput: text => ({ text, setMimeType() { return this; } }) },
+    ContentService: { MimeType: {}, createTextOutput: text => ({ text, setMimeType() { return this; }, getContent: () => text }) },
     Utilities: { sleep() {} },
     UrlFetchApp: { fetch: url => ({ getResponseCode: () => 200, getContentText: () => JSON.stringify(answer(url)) }) }
   };
@@ -57,6 +57,18 @@ test('import, refresh and save keep each other’s fields', () => {
   assert.ok(items[0].checkedAt);
   call({ action: 'delete', id: 'nano' });
   assert.equal(call({ action: 'list' }).items.length, 0);
+});
+
+test('a failed lookup is not marked as checked', () => {
+  const ctx = load();
+  ctx.call({ action: 'import', items: [{ id: 'nano', title: 'Nano machine', read: 1 }] });
+  const working = ctx.UrlFetchApp.fetch;
+  ctx.UrlFetchApp.fetch = () => { throw new Error('You do not have permission to call UrlFetchApp.fetch.'); };
+  assert.match(ctx.call({ action: 'refresh', ids: ['nano'] }).error, /run setup once/);
+  ctx.UrlFetchApp.fetch = () => { throw new Error('Address unavailable'); };
+  assert.equal(ctx.call({ action: 'refresh', ids: ['nano'] }).items[0].checkedAt, '');
+  ctx.UrlFetchApp.fetch = working;
+  assert.equal(ctx.call({ action: 'refresh', ids: ['nano'] }).items[0].info.latest, 301);
 });
 
 test('title matching', () => {

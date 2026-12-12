@@ -2,7 +2,7 @@
  * Manhwa tracker backend. Your Google Sheet holds the list and the last fetched chapter data;
  * this script fetches from MangaUpdates and MangaDex when the page asks.
  *
- * Set a script property APP_KEY (your passphrase), then deploy as a web app
+ * Set a script property APP_KEY (your passphrase), run setup once and allow access, then deploy as a web app
  * (Execute as: me, Who has access: anyone).
  */
 var VERSION = 2;
@@ -15,6 +15,13 @@ var NOT_COMICS = ['Novel', 'Artbook', 'Doujinshi'];
 var MATCH = 0.82;
 var BATCH = 5;
 var STALE_HOURS = 6;
+
+// Run this once from the editor: Google then asks you to allow fetching from other sites.
+function setup() {
+  UrlFetchApp.fetch(MU + '/series/search', { method: 'post', contentType: 'application/json', payload: '{"search":"Nano Machine","perpage":1}', muteHttpExceptions: true });
+  SpreadsheetApp.getActiveSpreadsheet();
+  console.log(doGet().getContent());
+}
 
 /* ------------------------------ web app ------------------------------ */
 
@@ -137,9 +144,16 @@ function import_(sheet, items) {
 function refresh_(ids) {
   var wanted = locked_(read_).filter(function (i) { return ids.indexOf(i.id) !== -1; });
   var results = wanted.map(function (item) {
-    var info = item.info || {};
-    try { info = lookup_(item); } catch (e) { info.error = String(e.message || e); }
-    return { id: item.id, title: item.title, muId: item.muId || '', info: info, checkedAt: new Date().toISOString() };
+    var info = item.info || {}, checkedAt = new Date().toISOString();
+    try {
+      info = lookup_(item);
+    } catch (e) {
+      var message = String(e.message || e);
+      if (/permission/i.test(message)) throw new Error('Google has not allowed the script to fetch yet. In Apps Script, run setup once and allow access.');
+      info.error = message;
+      checkedAt = ''; // try again next time
+    }
+    return { id: item.id, title: item.title, muId: item.muId || '', info: info, checkedAt: checkedAt };
   });
   return locked_(function (sheet) {
     var rows = read_(sheet);

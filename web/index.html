@@ -34,6 +34,24 @@
     <button id="lock" class="link" hidden>Sign out on this device</button>
   </footer>
 
+  <dialog id="gate">
+    <form>
+      <img src="stickers/reading.svg" alt="" width="140" height="147">
+      <h2>Welcome to your shelf</h2>
+      <label>Passphrase <input name="key" type="password" autocomplete="current-password"></label>
+      <p id="gateError" role="alert"></p>
+      <button class="solid wide">Open my list</button>
+      <button type="button" id="demo" class="wide">Try the demo</button>
+    </form>
+  </dialog>
+
+  <dialog id="loading" aria-labelledby="loadingText">
+    <img src="stickers/reading.svg" alt="" width="160" height="168">
+    <p id="loadingText" role="status"></p>
+    <progress></progress>
+    <button id="background" class="wide" hidden>Browse while it loads</button>
+  </dialog>
+
   <div id="toast" role="status" hidden><span></span><button>Undo</button></div>
 
   <dialog id="editor">

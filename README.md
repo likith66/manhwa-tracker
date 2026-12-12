@@ -11,6 +11,7 @@ from [MangaUpdates](https://www.mangaupdates.com) and [MangaDex](https://mangade
 
 1. In your Sheet, open **Extensions → Apps Script** and replace the code with `apps-script/Code.gs`.
 2. **Project Settings → Script properties**: `APP_KEY` = a long passphrase.
+   Then choose `setup` in the function list, press **Run** and allow access (once).
 3. New: **Deploy → New deployment → Web app** (Execute as *Me*, access *Anyone*).
    Updating: **Deploy → Manage deployments → edit → Version: New version**, which keeps the same URL.
 4. The URL goes in `web/config.js`.

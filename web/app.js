@@ -3,6 +3,7 @@
   var STALE_MS = 6 * 3600000, BATCH = 4;
   var $ = function (s) { return document.querySelector(s); };
   var items = [], demo = true, tab = null, editing = null, checking = false, saving = Promise.resolve();
+  var quips = null, quipTimer;
 
   function store(key, value) {
     try {
@@ -38,12 +39,14 @@
 
   function start() {
     demo = !(API && store('key'));
+    checking = false;
     $('#check').hidden = $('#import').hidden = $('#lock').hidden = demo;
     $('#key').hidden = !demo;
     if (demo) {
       items = JSON.parse(JSON.stringify(window.MANHWA_DEMO));
       note('This is a sample list. Tap “My list” to open yours.');
-      return render();
+      render();
+      return;
     }
     items = store('cache') || [];
     render();
@@ -57,7 +60,7 @@
       check(false);
     }).catch(function (e) {
       note('Could not open your sheet: ' + e.message);
-      if (e.message === 'Wrong passphrase') { store('key', ''); store('cache', []); $('#key').hidden = false; }
+      if (e.message === 'Wrong passphrase') { store('key', ''); store('cache', []); start(); openGate(); }
     });
   }
 
@@ -65,17 +68,24 @@
   function check(everything) {
     if (demo || checking) return;
     var due = items.filter(function (i) {
-      return everything || !i.checkedAt || Date.now() - Date.parse(i.checkedAt) > STALE_MS;
+      return everything || !i.checkedAt || (i.info && i.info.error) || Date.now() - Date.parse(i.checkedAt) > STALE_MS;
     }).map(function (i) { return i.id; });
-    if (!due.length) return;
+    if (!due.length) return hideLoading();
     checking = true;
-    var done = 0;
+    var done = 0, failed = 0;
     (function next() {
       var ids = due.slice(done, done + BATCH);
-      if (!ids.length) { checking = false; note(''); return; }
+      if (!ids.length) {
+        checking = false;
+        hideLoading();
+        note(failed ? failed + (failed === 1 ? ' title' : ' titles') + ' could not be checked. Tap “Check now” to retry.' : '');
+        return;
+      }
       note('Checking for new chapters, ' + done + ' of ' + due.length + '…');
+      progress(done, due.length);
       saving.then(function () { return api('refresh', { ids: ids }); }).then(function (r) {
         r.items.forEach(function (fresh) {
+          if (fresh.info.error) failed++;
           var item = items.filter(function (i) { return i.id === fresh.id; })[0];
           if (item && item.title === fresh.title && String(item.muId || '') === String(fresh.muId)) {
             item.info = fresh.info;
@@ -86,7 +96,7 @@
         cache();
         render();
         next();
-      }).catch(function (e) { checking = false; note('Stopped checking: ' + e.message); });
+      }).catch(function (e) { checking = false; hideLoading(); note('Stopped checking: ' + e.message); });
     })();
   }
 
@@ -103,6 +113,47 @@
   }
 
   /* ---------- screen ---------- */
+
+  function sticker(words) {
+    var box = el('div', 'nothing');
+    var img = el('img');
+    img.src = 'stickers/empty.svg'; img.alt = ''; img.width = 150; img.height = 158;
+    box.appendChild(img);
+    box.appendChild(el('p', '', words));
+    return box;
+  }
+  var EMPTY = {
+    unread: 'Nothing here. You’ve read everything new!',
+    caught: 'Nothing here yet. Go catch up on something!',
+    hiatus: 'Nothing here. No series is on a break.',
+    all: 'Nothing here. Add your first title!'
+  };
+
+  /* ---------- loading ---------- */
+
+  var QUIPS = ['Dusting off the shelves…', 'Flipping through pages…', 'Looking for your covers…', 'No spoilers, promise…', 'Counting chapters…'];
+  function showLoading(text) {
+    var n = 0, box = $('#loading');
+    box.querySelector('p').textContent = text;
+    box.querySelector('progress').removeAttribute('value');
+    $('#background').hidden = true;
+    quips = true;
+    clearInterval(quipTimer);
+    quipTimer = setInterval(function () { box.querySelector('p').textContent = QUIPS[n++ % QUIPS.length]; }, 2500);
+    if (!box.open) box.showModal();
+  }
+  function progress(done, total) {
+    if (!quips) return;
+    var bar = $('#loading progress');
+    bar.max = total;
+    bar.value = done;
+    $('#background').hidden = false;
+  }
+  function hideLoading() {
+    quips = null;
+    clearInterval(quipTimer);
+    if ($('#loading').open) $('#loading').close();
+  }
 
   function el(tag, cls, text) {
     var n = document.createElement(tag);
@@ -171,9 +222,7 @@
     var list = $('#list');
     list.textContent = '';
     shown.forEach(function (x) { list.appendChild(row(x.item, x.v)); });
-    if (!shown.length && items.length) {
-      list.appendChild(el('p', 'soft', q ? 'No title matches that.' : 'Nothing in this tab.'));
-    }
+    if (!shown.length) list.appendChild(sticker(q ? 'Nothing here by that name.' : EMPTY[tab || 'all']));
   }
 
   function row(item, v) {
@@ -318,7 +367,7 @@
     try { parsed = Logic.parseList(this.querySelector('textarea').value); }
     catch (e) { return note('That list could not be read.'); }
     if (!parsed.items.length) return note('No titles found. Write one per line, like “Nano machine - 342”.');
-    note('Importing ' + parsed.items.length + ' titles…');
+    showLoading('Putting ' + parsed.items.length + ' titles on the shelf…');
     api('import', { items: parsed.items }).then(function (r) {
       items = r.items;
       tab = null;
@@ -326,24 +375,51 @@
       render();
       note(parsed.skipped.length ? 'Skipped lines without a chapter: ' + parsed.skipped.join('; ') : '');
       check(false);
-    }).catch(function (e) { note('Import failed: ' + e.message); });
+    }).catch(function (e) { hideLoading(); note('Import failed: ' + e.message); });
   });
 
-  $('#key').onclick = function () {
-    var key = prompt('Your passphrase (APP_KEY in Apps Script)');
-    if (!key || !key.trim()) return;
-    store('key', key.trim());
-    tab = null;
-    start();
+  function openGate() {
+    var gate = $('#gate');
+    gate.querySelector('form').reset();
+    $('#gateError').textContent = '';
+    gate.showModal();
+  }
+  $('#gate form').onsubmit = function (event) {
+    event.preventDefault();
+    var key = this.elements.key.value.trim(), button = this.querySelector('.solid');
+    var error = $('#gateError');
+    if (!key) { error.textContent = 'Type your passphrase first.'; return; }
+    if (!API) { error.textContent = 'No script URL is set in config.js.'; return; }
+    error.textContent = '';
+    button.disabled = true;
+    button.textContent = 'Opening…';
+    store('key', key);
+    api('list').then(function () {
+      $('#gate').close();
+      tab = null;
+      start();
+    }).catch(function (e) {
+      store('key', '');
+      error.textContent = e.message === 'Wrong passphrase' ? 'That passphrase didn’t work.' : 'Could not reach your sheet: ' + e.message;
+    }).then(function () {
+      button.disabled = false;
+      button.textContent = 'Open my list';
+    });
   };
+  $('#demo').onclick = function () { $('#gate').close(); };
+  $('#background').onclick = hideLoading;
+  $('#loading').addEventListener('cancel', function () { quips = null; clearInterval(quipTimer); });
+  $('#key').onclick = openGate;
   $('#lock').onclick = function () {
     store('key', '');
     store('cache', []);
     tab = null;
     start();
+    openGate();
   };
   $('#add').onclick = function () { open(null); };
   $('#check').onclick = function () { check(true); };
   $('#search').oninput = render;
   start();
+  if (demo) openGate();
 })();
