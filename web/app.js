@@ -4,7 +4,7 @@
   var $ = function (s) { return document.querySelector(s); };
   var items = [], demo = true, tab = null, editing = null, checking = 0, saving = Promise.resolve();
   var quips = null, quipTimer;
-  var VIEWS = { wall: '#000000', cards: '#101014', list: '#000000' }, layout = 'wall', page = 'library';
+  var VIEWS = { wall: '#000000', cards: '#101014', list: '#000000' }, layout = 'wall', page = 'library', dayShown = 0;
 
   function store(key, value) {
     try {
@@ -200,30 +200,35 @@
     var box = $('#week');
     box.textContent = '';
     var week = Logic.schedule(items, today());
-    if (!week.some(function (d) { return d.entries.length; })) {
-      box.appendChild(sticker('Nothing here. No releases in the last week.'));
-      return;
-    }
+    var picker = el('nav', 'days');
+    picker.setAttribute('aria-label', 'Day');
     week.forEach(function (d, n) {
-      if (!d.entries.length && n) return;
-      var section = el('section', n ? '' : 'today');
-      section.appendChild(el('h2', '', n === 0 ? 'Today, ' + DAYS[d.day] : n === 1 ? 'Tomorrow, ' + DAYS[d.day] : DAYS[d.day]));
-      d.entries.forEach(function (x) {
-        var row = opener('due', x.item);
-        row.appendChild(cover(x.item, x.v));
-        var text = el('span', 'text');
-        text.appendChild(el('strong', '', x.item.title));
-        var chips = el('span', 'chips');
-        chips.appendChild(el('span', 'chip', 'Ch ' + x.v.latest));
-        chips.appendChild(el('span', 'chip', ago(x.v.date)));
-        if (x.v.unread) chips.appendChild(el('span', 'chip hot', x.v.unread + ' new'));
-        text.appendChild(chips);
-        row.appendChild(text);
-        section.appendChild(row);
-      });
-      if (!d.entries.length) section.appendChild(el('p', 'soft', 'Nothing expected today.'));
-      box.appendChild(section);
+      var b = el('button');
+      b.type = 'button';
+      b.appendChild(el('span', '', n ? DAYS[d.day].slice(0, 3) : 'Today'));
+      b.appendChild(el('b', '', String(d.entries.length)));
+      b.setAttribute('aria-pressed', String(n === dayShown));
+      b.setAttribute('aria-label', DAYS[d.day] + ', ' + d.entries.length + ' expected');
+      b.onclick = function () { dayShown = n; renderWeek(); };
+      picker.appendChild(b);
     });
+    box.appendChild(picker);
+    var d = week[dayShown];
+    box.appendChild(el('h2', '', (dayShown === 0 ? 'Today, ' : dayShown === 1 ? 'Tomorrow, ' : '') + DAYS[d.day]));
+    d.entries.forEach(function (x) {
+      var row = opener('due', x.item);
+      row.appendChild(cover(x.item, x.v));
+      var text = el('span', 'text');
+      text.appendChild(el('strong', '', x.item.title));
+      var chips = el('span', 'chips');
+      chips.appendChild(el('span', 'chip', 'Ch ' + x.v.latest));
+      chips.appendChild(el('span', 'chip', ago(x.v.date)));
+      if (x.v.unread) chips.appendChild(el('span', 'chip hot', x.v.unread + ' new'));
+      text.appendChild(chips);
+      row.appendChild(text);
+      box.appendChild(row);
+    });
+    if (!d.entries.length) box.appendChild(sticker('Nothing here. No releases expected ' + (dayShown ? 'on ' + DAYS[d.day] : 'today') + '.'));
   }
 
   function render() {
@@ -413,7 +418,8 @@
     links.textContent = '';
     [['MangaUpdates', info.url], ['MangaDex', info.mdUrl]].forEach(function (l) {
       if (!l[1] || l[1].indexOf('https://') !== 0) return;
-      var a = el('a', '', 'View on ' + l[0]);
+      var a = el('a', '', l[0]);
+      a.setAttribute('aria-label', 'View on ' + l[0]);
       a.href = l[1]; a.target = '_blank'; a.rel = 'noopener';
       links.appendChild(a);
     });
@@ -535,6 +541,7 @@
     $('#title span').textContent = name;
     $('#title').setAttribute('aria-label', name + '. Swipe or press to switch page.');
     document.body.dataset.page = page;
+    dayShown = 0; // the schedule always opens on today
     showMenu(false);
     render();
     window.scrollTo(0, 0);
