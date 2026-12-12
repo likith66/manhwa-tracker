@@ -1,5 +1,5 @@
 {
- "updatedAt": "2026-12-12T14:24:24+00:00",
+ "updatedAt": "2026-12-12T14:28:43+00:00",
  "series": {
   "hero-killer": {
    "query": "Hero Killer",
@@ -136,7 +136,7 @@
    "type": "Manhwa",
    "latest": 103,
    "date": "2026-12-05",
-   "completed": true,
+   "completed": false,
    "onHiatus": false,
    "status": "81 Chapters (Completed)  \nS1: 50 Chapters (1\\~50)  \nS2: 31 Chapters (51\\~81)  \n\nSee Sequel Serialisation for the Continuing Story.",
    "cover": "covers/41837581597.jpg",
