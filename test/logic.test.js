@@ -1,0 +1,22 @@
+const test = require('node:test');
+const assert = require('node:assert');
+const { isStale, view, idFromLink } = require('../web/logic.js');
+
+test('hiatus is more than two calendar months', () => {
+  assert.equal(isStale('2026-10-12', '2026-12-12'), false);
+  assert.equal(isStale('2026-10-11', '2026-12-12'), true);
+  assert.equal(isStale('2026-02-28', '2026-04-30'), false);
+});
+
+test('view merges progress, fetched data and overrides', () => {
+  const info = { muId: '1', latest: 240, date: '2026-12-01' };
+  assert.equal(view({ read: 226 }, info, '2026-12-12').unread, 14);
+  assert.equal(view({ read: 226, latest: 245, date: '2026-12-10' }, info, '2026-12-12').latest, 245);
+  assert.equal(view({ read: 250 }, info, '2026-12-12').mismatch, true);
+  assert.equal(view({ read: 1, muId: '2' }, info, '2026-12-12').pending, true);
+});
+
+test('series link becomes numeric id', () => {
+  assert.equal(idFromLink('https://www.mangaupdates.com/series/10/x'), '36');
+  assert.equal(idFromLink('https://example.com'), null);
+});
