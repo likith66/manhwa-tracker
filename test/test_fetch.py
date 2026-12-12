@@ -21,6 +21,11 @@ class Helpers(unittest.TestCase):
         self.assertGreater(fetch.similarity("The Nano Machine", "Nano Machine"), 0.99)
         self.assertLess(fetch.similarity("The Executioner", "The Executioner's Daughter"), fetch.MATCH)
 
+    def test_status_count(self):
+        self.assertEqual(fetch.status_count("Prologue + 317 Chapters + S1 Review (Ongoing)"), 317)
+        self.assertIsNone(fetch.status_count("Ongoing"))
+        self.assertEqual(fetch.similarity("Hero Killer (Beolkkul)", "Hero Killer"), 1.0)
+
     def test_lookup_end_to_end(self):
         def fake(url, body=None, raw=False):
             if raw:

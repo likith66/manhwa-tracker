@@ -42,7 +42,7 @@ def request(url, body=None, raw=False):
 
 
 def normalise(text):
-    text = re.sub(r"\((novel|manhwa|manga)\)", "", text.lower())
+    text = re.sub(r"\([^)]*\)", "", text.lower())
     text = re.sub(r"['’]", "", text)
     words = re.sub(r"[^a-z0-9]+", " ", text).split()
     return " ".join(w for w in words if w not in ("the", "a", "an"))
@@ -78,6 +78,12 @@ def highest(releases):
     top = max(c for c, _ in valid)
     dates = [d for c, d in valid if c == top and d]
     return top, (min(dates) if dates else None)
+
+
+def status_count(status):
+    """The chapter total MangaUpdates states, e.g. '250 Chapters (Ongoing)'."""
+    found = re.search(r"(\d+)\s+Chapters", status, re.I)
+    return int(found.group(1)) if found else None
 
 
 def mu_search(entry):
@@ -183,10 +189,13 @@ def lookup(entry, previous):
         print(f"  MangaDex skipped: {error}")
 
     latest, date = highest(mu_rows + md_rows)
-    if latest is None:
-        latest = series.get("latest_chapter") or None
     image = (series.get("image") or {}).get("url") or {}
     status = series.get("status") or ""
+    stated = status_count(status)
+    if stated and (latest is None or stated > latest):  # official releases often go unlogged
+        latest, date = stated, None
+    if latest is None:
+        latest = series.get("latest_chapter") or None
     return {
         "query": entry["title"],
         "muId": sid,

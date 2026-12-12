@@ -128,7 +128,7 @@
     box.appendChild(el('h2', '', item.title));
     box.appendChild(el('p', 'count', 'Ch ' + item.read + ' / ' + (v.latest === null ? '?' : v.latest)));
     var when = v.date ? 'Latest ' + ago(v.date) : v.pending ? 'Waiting for next update' : 'Release date unknown';
-    var p = el('p', 'when', v.mismatch ? 'Check the match or numbering' : when);
+    var p = el('p', 'when', v.mismatch ? 'You are ahead of the source' : when);
     if (v.date) p.title = v.date;
     box.appendChild(p);
     var plus = el('button', 'plus', '+1 read');
