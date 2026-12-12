@@ -3,28 +3,22 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <meta name="theme-color" content="#14121f">
+  <meta name="theme-color" content="#000000">
   <title>Manhwa tracker</title>
   <link rel="icon" href="icon.svg" type="image/svg+xml">
   <link rel="apple-touch-icon" href="icon-192.png">
   <link rel="manifest" href="manifest.webmanifest">
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,400;12..96,600;12..96,800&display=swap">
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap">
   <link rel="stylesheet" href="styles.css">
 </head>
 <body>
   <header>
-    <h1>Manhwa</h1>
+    <h1>Library</h1>
     <button id="check" hidden>Check now</button>
     <button id="key">My list</button>
     <button id="add" class="solid">Add</button>
   </header>
   <p id="note" role="status"></p>
-
-  <section id="fresh" hidden>
-    <h2>New this week</h2>
-    <div id="shelf"></div>
-  </section>
 
   <nav id="tabs" aria-label="Show"></nav>
   <input id="search" type="search" placeholder="Search your titles" aria-label="Search your titles">
@@ -52,6 +46,15 @@
     <button id="background" class="wide" hidden>Browse while it loads</button>
   </dialog>
 
+  <div id="views">
+    <div id="viewMenu" role="radiogroup" aria-label="Layout" hidden>
+      <button type="button" role="radio" data-view="wall"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 3h5v8H3zM9.5 3h5v8h-5zM16 3h5v8h-5zM3 13h5v8H3zM9.5 13h5v8h-5zM16 13h5v8h-5z"/></svg>Wall</button>
+      <button type="button" role="radio" data-view="cards"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 4h18v7H3zM3 13h18v7H3z"/></svg>Cards</button>
+      <button type="button" role="radio" data-view="list"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 4h4v4H3zM9 5h12v2H9zM3 10h4v4H3zM9 11h12v2H9zM3 16h4v4H3zM9 17h12v2H9z"/></svg>List</button>
+    </div>
+    <button type="button" id="viewToggle" aria-label="Change layout" aria-expanded="false"></button>
+  </div>
+
   <div id="toast" role="status" hidden><span></span><button>Undo</button></div>
 
   <dialog id="editor">
@@ -65,6 +68,7 @@
           <button type="button" data-step="1" aria-label="One more">+</button>
         </span>
       </label>
+      <button type="button" id="quick" class="wide solid"></button>
       <button type="button" id="all" class="wide"></button>
       <details>
         <summary>Fix wrong match or numbers</summary>

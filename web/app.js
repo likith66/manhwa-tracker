@@ -4,6 +4,7 @@
   var $ = function (s) { return document.querySelector(s); };
   var items = [], demo = true, tab = null, editing = null, checking = 0, saving = Promise.resolve();
   var quips = null, quipTimer;
+  var VIEWS = { wall: '#000000', cards: '#101014', list: '#ffffff' }, layout = 'wall';
 
   function store(key, value) {
     try {
@@ -185,7 +186,7 @@
     return box;
   }
 
-  var TABS = [['unread', 'Unread'], ['caught', 'Caught up'], ['hiatus', 'Hiatus'], ['finished', 'Finished'], ['all', 'All']];
+  var TABS = [['unread', 'Updates'], ['caught', 'Caught up'], ['hiatus', 'Hiatus'], ['finished', 'Finished'], ['all', 'All']];
   function inTab(v, t) {
     if (t === 'unread') return v.unread > 0 && v.state !== 'hiatus';
     if (t === 'caught') return v.unread === 0 && v.state !== 'hiatus' && !v.finished;
@@ -200,22 +201,6 @@
         return (b.v.date || '').localeCompare(a.v.date || '') || a.item.title.localeCompare(b.item.title);
       });
     if (!tab && all.length) tab = all.some(function (x) { return inTab(x.v, 'unread'); }) ? 'unread' : 'all';
-
-    var fresh = all.filter(function (x) { return x.v.unread && x.v.date && daysSince(x.v.date) <= 7; });
-    var shelf = $('#shelf'), left = shelf.scrollLeft;
-    shelf.textContent = '';
-    fresh.forEach(function (x) {
-      var b = el('button', 'poster');
-      var c = cover(x.item, x.v);
-      c.appendChild(el('span', 'burst', '+' + x.v.unread));
-      b.appendChild(c);
-      b.appendChild(el('strong', '', x.item.title));
-      b.appendChild(el('span', 'soft', 'Ch ' + x.v.latest + ', ' + ago(x.v.date)));
-      b.onclick = function () { open(x.item); };
-      shelf.appendChild(b);
-    });
-    shelf.scrollLeft = left;
-    $('#fresh').hidden = !fresh.length;
 
     var nav = $('#tabs');
     nav.textContent = '';
@@ -233,41 +218,108 @@
     });
     var list = $('#list');
     list.textContent = '';
-    shown.forEach(function (x) { list.appendChild(row(x.item, x.v)); });
+    if (layout === 'list') {
+      groups(shown).forEach(function (g) {
+        list.appendChild(el('h3', '', g[0]));
+        g[1].forEach(function (x) { list.appendChild(listRow(x.item, x.v)); });
+      });
+    } else {
+      shown.forEach(function (x) { list.appendChild((layout === 'cards' ? card : poster)(x.item, x.v)); });
+    }
     if (!shown.length) list.appendChild(sticker(q ? 'Nothing here by that name.' : EMPTY[tab || 'all']));
   }
 
-  function row(item, v) {
-    var box = el('article');
-    var main = el('button', 'main');
-    main.onclick = function () { open(item); };
+  function groups(shown) {
+    var out = [['Updated this week', []], ['More to read', []], ['Caught up', []], ['On hiatus', []], ['Finished', []]];
+    shown.forEach(function (x) {
+      var n = x.v.finished ? 4 : x.v.state === 'hiatus' ? 3 : !x.v.unread ? 2 : x.v.date && daysSince(x.v.date) <= 7 ? 0 : 1;
+      out[n][1].push(x);
+    });
+    return out.filter(function (g) { return g[1].length; });
+  }
+
+  // Anything that needs a word beyond the numbers.
+  function problem(v) {
+    if (v.unmatched) return 'No match, tap to fix';
+    if (v.ahead) return 'You’re ahead of the source';
+    if (v.latest === null) return demo ? 'Sample title' : 'Waiting to be checked';
+    return '';
+  }
+  function chapters(item, v) { return 'Ch ' + item.read + ' / ' + (v.latest === null ? '?' : v.latest); }
+  function status(v) {
+    if (v.state === 'hiatus') return el('span', 'pill hiatus', '⏸ Hiatus');
+    if (v.state === 'completed') return el('span', 'pill done', '✓ Completed');
+    return null;
+  }
+  function opener(cls, item) {
+    var b = el('button', cls);
+    b.type = 'button';
+    b.onclick = function () { open(item); };
+    return b;
+  }
+  function nextChapter(item) { return Math.floor(Number(item.read)) + 1; }
+
+  // Wall: covers edge to edge.
+  function poster(item, v) {
+    var b = opener('poster', item);
+    var c = cover(item, v);
+    var pill = status(v);
+    if (pill) c.appendChild(pill);
+    if (v.unread) c.appendChild(el('span', 'badge', String(v.unread)));
+    var shade = el('span', 'shade');
+    shade.appendChild(el('strong', '', item.title));
+    shade.appendChild(el('small', '', problem(v) || chapters(item, v)));
+    c.appendChild(shade);
+    b.appendChild(c);
+    return b;
+  }
+
+  // Cards: a few large entries with a button to mark the next chapter.
+  function card(item, v) {
+    var box = el('article', 'card');
+    if (v.cover) {
+      var back = el('img', 'backdrop');
+      back.alt = ''; back.loading = 'lazy'; back.referrerPolicy = 'no-referrer'; back.src = v.cover;
+      box.appendChild(back);
+    }
+    var art = opener('art', item);
+    art.setAttribute('aria-label', 'Edit ' + item.title);
+    art.appendChild(cover(item, v));
+    box.appendChild(art);
+    var text = el('div', 'text');
+    var title = opener('title', item);
+    title.textContent = item.title;
+    text.appendChild(title);
+    text.appendChild(el('p', '', problem(v) || chapters(item, v)));
+    text.appendChild(el('p', '', (v.unread ? v.unread + ' new' : 'Caught up') + (v.date ? ', ' + ago(v.date) : '')));
+    var pill = status(v);
+    if (pill) text.appendChild(pill);
+    if (v.unread || v.latest === null) {
+      var mark = el('button', 'mark', 'Mark chapter ' + nextChapter(item) + ' read');
+      mark.onclick = function () { setRead(item, nextChapter(item)); };
+      text.appendChild(mark);
+    }
+    box.appendChild(text);
+    return box;
+  }
+
+  // List: compact rows, grouped by what happened recently.
+  function listRow(item, v) {
+    var box = el('article', 'row');
+    var main = opener('main', item);
     main.appendChild(cover(item, v));
     var text = el('span', 'text');
     text.appendChild(el('strong', '', item.title));
-    var count = el('span', 'count');
-    count.appendChild(el('b', '', String(item.read)));
-    count.appendChild(document.createTextNode(' of ' + (v.latest === null ? '?' : v.latest)));
-    text.appendChild(count);
-    var gauge = el('span', 'gauge' + (v.unread ? ' behind' : ''));
-    var fill = el('span');
-    fill.style.width = v.latest ? Math.min(v.unread ? 97 : 100, item.read / v.latest * 100) + '%' : '0';
-    gauge.appendChild(fill);
-    text.appendChild(gauge);
-    var meta = el('span', 'meta');
-    if (v.state === 'hiatus') meta.appendChild(el('span', 'pill hiatus', '⏸ Hiatus'));
-    if (v.state === 'completed') meta.appendChild(el('span', 'pill done', '✓ Completed'));
-    var words = v.unmatched ? 'No match found, tap to fix'
-      : v.ahead ? 'You’re ahead of the source'
-      : v.latest === null ? (demo ? 'Sample title' : 'Waiting to be checked')
-      : (v.unread ? v.unread + ' new' : 'Caught up') + (v.date ? ', ' + ago(v.date) : '');
-    meta.appendChild(el('span', v.unread ? 'hot' : 'soft', words));
-    text.appendChild(meta);
+    text.appendChild(el('span', 'soft', problem(v) || 'Chapter ' + item.read + ' of ' + v.latest));
     main.appendChild(text);
+    if (v.unread) main.appendChild(el('span', 'new', v.unread + ' new'));
     box.appendChild(main);
-    var plus = el('button', 'plus', '+1');
-    plus.setAttribute('aria-label', 'Mark one more chapter of ' + item.title + ' read');
-    plus.onclick = function () { setRead(item, Math.floor(Number(item.read)) + 1); };
-    box.appendChild(plus);
+    if (v.unread) {
+      var plus = el('button', 'plus', '+1');
+      plus.setAttribute('aria-label', 'Mark chapter ' + nextChapter(item) + ' of ' + item.title + ' read');
+      plus.onclick = function () { setRead(item, nextChapter(item)); };
+      box.appendChild(plus);
+    }
     return box;
   }
 
@@ -311,6 +363,10 @@
       f.latest.value = item.latest == null ? '' : item.latest;
       f.date.value = item.date || '';
     }
+    var quick = $('#quick');
+    quick.hidden = !item || !(v.unread || v.latest === null);
+    if (item) quick.textContent = 'Mark chapter ' + nextChapter(item) + ' read';
+    quick.onclick = function () { $('#editor').close('cancel'); setRead(item, nextChapter(item)); };
     var all = $('#all');
     all.hidden = v.latest === null || !item || item.read >= v.latest;
     all.textContent = 'I’ve read up to chapter ' + v.latest;
@@ -432,6 +488,42 @@
   $('#add').onclick = function () { open(null); };
   $('#check').onclick = function () { check(true); };
   $('#search').oninput = render;
+
+  /* ---------- layout switcher ---------- */
+
+  function setLayout(name) {
+    layout = VIEWS[name] ? name : 'wall';
+    document.body.dataset.view = layout;
+    $('meta[name=theme-color]').content = VIEWS[layout];
+    Array.prototype.forEach.call(document.querySelectorAll('#viewMenu button'), function (b) {
+      var on = b.dataset.view === layout;
+      b.setAttribute('aria-checked', String(on));
+      if (on) $('#viewToggle').innerHTML = b.querySelector('svg').outerHTML;
+    });
+  }
+  // The circle opens into the three choices, then shrinks back.
+  function showMenu(open) {
+    $('#views').classList.toggle('open', open);
+    $('#viewMenu').hidden = !open;
+    $('#viewToggle').hidden = open;
+    $('#viewToggle').setAttribute('aria-expanded', String(open));
+  }
+  $('#viewToggle').onclick = function () {
+    showMenu(true);
+    $('#viewMenu [aria-checked=true]').focus();
+  };
+  Array.prototype.forEach.call(document.querySelectorAll('#viewMenu button'), function (b) {
+    b.onclick = function () {
+      setLayout(b.dataset.view);
+      store('view', layout);
+      showMenu(false);
+      render();
+      $('#viewToggle').focus();
+    };
+  });
+  document.addEventListener('click', function (e) { if (!$('#views').contains(e.target)) showMenu(false); });
+  document.addEventListener('keydown', function (e) { if (e.key === 'Escape') showMenu(false); });
+  setLayout(store('view'));
   start();
   if (demo) openGate();
 })();
