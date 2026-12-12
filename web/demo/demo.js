@@ -1,4 +1,5 @@
 // Sample list shown until you enter your passphrase.
+function daysAgo(n) { return new Date(Date.now() - n * 86400000).toISOString().slice(0, 10); }
 window.MANHWA_DEMO = [
  {
   "id": "omniscient-reader",
@@ -7,7 +8,7 @@ window.MANHWA_DEMO = [
   "info": {
    "muId": "50369844984",
    "latest": 319,
-   "date": "2026-12-09",
+   "date": daysAgo(3),
    "completed": false,
    "onHiatus": false,
    "cover": "demo/omniscient-reader.jpg"
@@ -20,7 +21,7 @@ window.MANHWA_DEMO = [
   "info": {
    "muId": "114563652",
    "latest": 342,
-   "date": "2026-12-09",
+   "date": daysAgo(3),
    "completed": false,
    "onHiatus": false,
    "cover": "demo/nano-machine.jpg"
@@ -46,7 +47,7 @@ window.MANHWA_DEMO = [
   "info": {
    "muId": "34373027975",
    "latest": 239,
-   "date": "2026-12-10",
+   "date": daysAgo(2),
    "completed": false,
    "onHiatus": false,
    "cover": "demo/second-life-ranker.jpg"
@@ -59,7 +60,7 @@ window.MANHWA_DEMO = [
   "info": {
    "muId": "39426575272",
    "latest": 262,
-   "date": "2026-12-09",
+   "date": daysAgo(3),
    "completed": false,
    "onHiatus": false,
    "cover": "demo/the-world-after-the-fall.jpg"
@@ -72,7 +73,7 @@ window.MANHWA_DEMO = [
   "info": {
    "muId": "32000029889",
    "latest": 140,
-   "date": "2026-07-28",
+   "date": daysAgo(137),
    "completed": false,
    "onHiatus": true,
    "cover": "demo/nebulas-civilization.jpg"

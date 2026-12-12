@@ -1,6 +1,6 @@
 const test = require('node:test');
 const assert = require('node:assert');
-const { isStale, view, idFromLink, parseList } = require('../web/logic.js');
+const { isStale, view, schedule, idFromLink, parseList } = require('../web/logic.js');
 
 test('hiatus is more than two calendar months', () => {
   assert.equal(isStale('2026-10-12', '2026-12-12'), false);
@@ -20,6 +20,14 @@ test('a completed series you have caught up on is finished', () => {
   const info = { muId: '1', latest: 100, completed: true };
   assert.equal(view({ read: 100, info }, '2026-12-12').finished, true);
   assert.equal(view({ read: 99, info }, '2026-12-12').finished, false);
+});
+
+test('schedule groups last week’s releases by weekday, starting today', () => {
+  const at = (title, date) => ({ title, read: 1, info: { muId: '1', latest: 5, date } });
+  // 2026-12-12 is a Saturday
+  const week = schedule([at('today', '2026-12-12'), at('mon', '2026-12-07'), at('sun', '2026-12-06'), at('old', '2026-12-05')], '2026-12-12');
+  assert.deepEqual(week.map(d => d.day), [6, 0, 1, 2, 3, 4, 5]);
+  assert.deepEqual(week.map(d => d.entries.map(e => e.item.title).join()), ['today', 'sun', 'mon', '', '', '', '']);
 });
 
 test('series link becomes numeric id', () => {

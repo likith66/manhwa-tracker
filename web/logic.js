@@ -32,6 +32,25 @@
     };
   }
 
+  // Series with a chapter in the last 7 days are expected again on the same weekday.
+  // Returns seven days starting today: [{ day: 0-6 (Sunday is 0), entries: [{ item, v }] }].
+  function schedule(items, today) {
+    var now = Date.parse(today + 'T00:00:00Z');
+    var first = new Date(now).getUTCDay();
+    var week = [0, 1, 2, 3, 4, 5, 6].map(function (n) { return { day: (first + n) % 7, entries: [] }; });
+    items.forEach(function (item) {
+      var v = view(item, today);
+      if (!v.date || v.state !== 'ongoing') return;
+      var released = Date.parse(v.date + 'T00:00:00Z');
+      if ((now - released) / 86400000 >= 7) return;
+      week[(new Date(released).getUTCDay() - first + 7) % 7].entries.push({ item: item, v: v });
+    });
+    week.forEach(function (d) {
+      d.entries.sort(function (a, b) { return a.item.title.localeCompare(b.item.title); });
+    });
+    return week;
+  }
+
   // mangaupdates.com/series/<base36 id>/name -> numeric id.
   function idFromLink(link) {
     var m = /mangaupdates\.com\/series\/([0-9a-z]+)(?:[\/?#]|$)/i.exec(link || '');
@@ -58,6 +77,6 @@
     return { items: items, skipped: skipped };
   }
 
-  var api = { isStale: isStale, view: view, idFromLink: idFromLink, parseList: parseList, slug: slug };
+  var api = { isStale: isStale, view: view, schedule: schedule, idFromLink: idFromLink, parseList: parseList, slug: slug };
   if (typeof module !== 'undefined') module.exports = api; else root.Logic = api;
 })(this);

@@ -4,7 +4,7 @@
   var $ = function (s) { return document.querySelector(s); };
   var items = [], demo = true, tab = null, editing = null, checking = 0, saving = Promise.resolve();
   var quips = null, quipTimer;
-  var VIEWS = { wall: '#000000', cards: '#101014', list: '#ffffff' }, layout = 'wall';
+  var VIEWS = { wall: '#000000', cards: '#101014', list: '#000000' }, layout = 'wall', page = 'library';
 
   function store(key, value) {
     try {
@@ -188,14 +188,49 @@
 
   var TABS = [['unread', 'Updates'], ['caught', 'Caught up'], ['hiatus', 'Hiatus'], ['finished', 'Finished'], ['all', 'All']];
   function inTab(v, t) {
-    if (t === 'unread') return v.unread > 0 && v.state !== 'hiatus';
+    if (t === 'unread') return v.unread > 0; // a break doesn't hide what you haven't read
     if (t === 'caught') return v.unread === 0 && v.state !== 'hiatus' && !v.finished;
     if (t === 'finished') return v.finished;
     if (t === 'hiatus') return v.state === 'hiatus';
     return true;
   }
 
+  var DAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
+  function renderWeek() {
+    var box = $('#week');
+    box.textContent = '';
+    var week = Logic.schedule(items, today());
+    if (!week.some(function (d) { return d.entries.length; })) {
+      box.appendChild(sticker('Nothing here. No releases in the last week.'));
+      return;
+    }
+    week.forEach(function (d, n) {
+      if (!d.entries.length && n) return;
+      var section = el('section', n ? '' : 'today');
+      section.appendChild(el('h2', '', n === 0 ? 'Today, ' + DAYS[d.day] : n === 1 ? 'Tomorrow, ' + DAYS[d.day] : DAYS[d.day]));
+      d.entries.forEach(function (x) {
+        var row = opener('due', x.item);
+        row.appendChild(cover(x.item, x.v));
+        var text = el('span', 'text');
+        text.appendChild(el('strong', '', x.item.title));
+        var chips = el('span', 'chips');
+        chips.appendChild(el('span', 'chip', 'Ch ' + x.v.latest));
+        chips.appendChild(el('span', 'chip', ago(x.v.date)));
+        if (x.v.unread) chips.appendChild(el('span', 'chip hot', x.v.unread + ' new'));
+        text.appendChild(chips);
+        row.appendChild(text);
+        section.appendChild(row);
+      });
+      if (!d.entries.length) section.appendChild(el('p', 'soft', 'Nothing expected today.'));
+      box.appendChild(section);
+    });
+  }
+
   function render() {
+    var library = page === 'library';
+    $('#tabs').hidden = $('#search').hidden = $('#list').hidden = $('#views').hidden = !library;
+    $('#week').hidden = library;
+    if (!library) return renderWeek();
     var all = items.map(function (item) { return { item: item, v: Logic.view(item, today()) }; })
       .sort(function (a, b) {
         return (b.v.date || '').localeCompare(a.v.date || '') || a.item.title.localeCompare(b.item.title);
@@ -232,7 +267,7 @@
   function groups(shown) {
     var out = [['Updated this week', []], ['More to read', []], ['Caught up', []], ['On hiatus', []], ['Finished', []]];
     shown.forEach(function (x) {
-      var n = x.v.finished ? 4 : x.v.state === 'hiatus' ? 3 : !x.v.unread ? 2 : x.v.date && daysSince(x.v.date) <= 7 ? 0 : 1;
+      var n = x.v.finished ? 4 : x.v.unread ? (x.v.date && daysSince(x.v.date) <= 7 ? 0 : 1) : x.v.state === 'hiatus' ? 3 : 2;
       out[n][1].push(x);
     });
     return out.filter(function (g) { return g[1].length; });
@@ -246,9 +281,9 @@
     return '';
   }
   function chapters(item, v) { return 'Ch ' + item.read + ' / ' + (v.latest === null ? '?' : v.latest); }
-  function status(v) {
-    if (v.state === 'hiatus') return el('span', 'pill hiatus', '⏸ Hiatus');
-    if (v.state === 'completed') return el('span', 'pill done', '✓ Completed');
+  function status(v, short) {
+    if (v.state === 'hiatus') return el('span', 'pill hiatus', 'Hiatus');
+    if (v.state === 'completed') return el('span', 'pill done', short ? 'Done' : 'Completed');
     return null;
   }
   function opener(cls, item) {
@@ -263,7 +298,7 @@
   function poster(item, v) {
     var b = opener('poster', item);
     var c = cover(item, v);
-    var pill = status(v);
+    var pill = status(v, true);
     if (pill) c.appendChild(pill);
     if (v.unread) c.appendChild(el('span', 'badge', String(v.unread)));
     var shade = el('span', 'shade');
@@ -291,9 +326,12 @@
     title.textContent = item.title;
     text.appendChild(title);
     text.appendChild(el('p', '', problem(v) || chapters(item, v)));
-    text.appendChild(el('p', '', (v.unread ? v.unread + ' new' : 'Caught up') + (v.date ? ', ' + ago(v.date) : '')));
+    var chips = el('div', 'chips');
+    if (v.latest !== null) chips.appendChild(el('span', v.unread ? 'chip hot' : 'chip ok', v.unread ? v.unread + ' new' : 'Caught up'));
+    if (v.date) chips.appendChild(el('span', 'chip', ago(v.date)));
     var pill = status(v);
-    if (pill) text.appendChild(pill);
+    if (pill) chips.appendChild(pill);
+    text.appendChild(chips);
     if (v.unread || v.latest === null) {
       var mark = el('button', 'mark', 'Mark chapter ' + nextChapter(item) + ' read');
       mark.onclick = function () { setRead(item, nextChapter(item)); };
@@ -488,6 +526,35 @@
   $('#add').onclick = function () { open(null); };
   $('#check').onclick = function () { check(true); };
   $('#search').oninput = render;
+
+  /* ---------- library and schedule ---------- */
+
+  function turnPage() {
+    page = page === 'library' ? 'schedule' : 'library';
+    var name = page === 'library' ? 'Library' : 'Schedule';
+    $('#title span').textContent = name;
+    $('#title').setAttribute('aria-label', name + '. Swipe or press to switch page.');
+    document.body.dataset.page = page;
+    showMenu(false);
+    render();
+    window.scrollTo(0, 0);
+  }
+  // Swipe the title either way to switch; a tap or Enter does the same.
+  var startX = null, swiped = false;
+  $('#title').addEventListener('pointerdown', function (e) {
+    startX = e.clientX;
+    swiped = false;
+    this.setPointerCapture(e.pointerId);
+  });
+  $('#title').addEventListener('pointerup', function (e) {
+    if (startX !== null && Math.abs(e.clientX - startX) > 30) { swiped = true; turnPage(); }
+    startX = null;
+  });
+  $('#title').addEventListener('pointercancel', function () { startX = null; });
+  $('#title').onclick = function () {
+    if (swiped) { swiped = false; return; } // the swipe already turned the page
+    turnPage();
+  };
 
   /* ---------- layout switcher ---------- */
 
