@@ -25,6 +25,7 @@
     var state = info.completed ? 'completed' : (info.onHiatus || isStale(date, today)) ? 'hiatus' : 'ongoing';
     return {
       latest: latest, date: date, unread: unread, state: state,
+      finished: state === 'completed' && latest !== null && item.read >= Math.floor(latest), // nothing left, ever
       cover: info.cover || null,
       ahead: latest !== null && item.read > latest,
       unmatched: !!item.info && !info.muId && latest === null

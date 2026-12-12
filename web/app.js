@@ -136,6 +136,7 @@
     unread: 'Nothing here. You’ve read everything new!',
     caught: 'Nothing here yet. Go catch up on something!',
     hiatus: 'Nothing here. No series is on a break.',
+    finished: 'Nothing here. Finished series land here.',
     all: 'Nothing here. Add your first title!'
   };
 
@@ -184,10 +185,11 @@
     return box;
   }
 
-  var TABS = [['unread', 'Unread'], ['caught', 'Caught up'], ['hiatus', 'Hiatus'], ['all', 'All']];
+  var TABS = [['unread', 'Unread'], ['caught', 'Caught up'], ['hiatus', 'Hiatus'], ['finished', 'Finished'], ['all', 'All']];
   function inTab(v, t) {
     if (t === 'unread') return v.unread > 0 && v.state !== 'hiatus';
-    if (t === 'caught') return v.unread === 0 && v.state !== 'hiatus';
+    if (t === 'caught') return v.unread === 0 && v.state !== 'hiatus' && !v.finished;
+    if (t === 'finished') return v.finished;
     if (t === 'hiatus') return v.state === 'hiatus';
     return true;
   }
