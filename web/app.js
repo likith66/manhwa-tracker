@@ -125,10 +125,12 @@
 
   /* ---------- screen ---------- */
 
-  function sticker(words) {
+  function sticker(words, name) {
     var box = el('div', 'nothing');
     var img = el('img');
-    img.src = 'stickers/empty.svg'; img.alt = ''; img.width = 150; img.height = 158;
+    img.alt = '';
+    img.onerror = function () { img.onerror = null; img.src = 'stickers/empty.gif'; }; // no GIF of its own
+    img.src = 'stickers/empty-' + name + '.gif';
     box.appendChild(img);
     box.appendChild(el('p', '', words));
     return box;
@@ -228,7 +230,7 @@
       row.appendChild(text);
       box.appendChild(row);
     });
-    if (!d.entries.length) box.appendChild(sticker('Nothing here. No releases expected ' + (dayShown ? 'on ' + DAYS[d.day] : 'today') + '.'));
+    if (!d.entries.length) box.appendChild(sticker('Nothing here. No releases expected ' + (dayShown ? 'on ' + DAYS[d.day] : 'today') + '.', 'schedule'));
   }
 
   function render() {
@@ -266,7 +268,7 @@
     } else {
       shown.forEach(function (x) { list.appendChild((layout === 'cards' ? card : poster)(x.item, x.v)); });
     }
-    if (!shown.length) list.appendChild(sticker(q ? 'Nothing here by that name.' : EMPTY[tab || 'all']));
+    if (!shown.length) list.appendChild(sticker(q ? 'Nothing here by that name.' : EMPTY[tab || 'all'], q ? 'search' : tab === 'unread' ? 'updates' : tab || 'all'));
   }
 
   function groups(shown) {

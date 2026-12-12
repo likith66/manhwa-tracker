@@ -31,7 +31,7 @@
 
   <dialog id="gate">
     <form>
-      <img src="stickers/reading.svg" alt="" width="140" height="147">
+      <img src="stickers/welcome.gif" alt="">
       <h2>Welcome to your shelf</h2>
       <label>Passphrase <input name="key" type="password" autocomplete="current-password"></label>
       <p id="gateError" role="alert"></p>
@@ -41,7 +41,7 @@
   </dialog>
 
   <dialog id="loading" aria-labelledby="loadingText">
-    <img src="stickers/reading.svg" alt="" width="160" height="168">
+    <img src="stickers/loading.gif" alt="" onerror="this.onerror=null;this.src='stickers/reading.svg'">
     <p id="loadingText" role="status"></p>
     <progress></progress>
     <button id="background" class="wide" hidden>Browse while it loads</button>
