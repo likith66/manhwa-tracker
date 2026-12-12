@@ -1,0 +1,30 @@
+name: Fetch chapters
+
+on:
+  schedule:
+    - cron: '30 0 * * *'    # 06:00 IST
+    - cron: '30 12 * * *'   # 18:00 IST
+  workflow_dispatch:
+    inputs:
+      all:
+        description: Check every title, not only the ones older than 5 hours
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: fetch
+  cancel-in-progress: false
+
+jobs:
+  fetch:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - run: python3 scripts/fetch.py
+        env:
+          APP_KEY: ${{ secrets.APP_KEY }}
+          FORCE: ${{ inputs.all }}

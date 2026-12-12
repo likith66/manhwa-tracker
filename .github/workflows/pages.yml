@@ -22,7 +22,7 @@ jobs:
       url: ${{ steps.deployment.outputs.page_url }}
     steps:
       - uses: actions/checkout@v4
-      - run: node --test test/*.test.js
+      - run: node --test test/*.test.js && python3 -m unittest discover -s test
       - name: Stamp asset links with the commit so browsers never serve stale scripts
         run: sed -i -E "s#(href|src)=\"(styles\.css|config\.js|logic\.js|demo/demo\.js|app\.js)\"#\1=\"\2?v=${GITHUB_SHA::7}\"#" web/index.html
       - uses: actions/configure-pages@v5

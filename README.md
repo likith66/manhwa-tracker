@@ -3,18 +3,19 @@
 Tracks the last chapter you read, shows the cover, the highest available chapter and its release date,
 and marks a series as Hiatus when nothing new has appeared for more than two months.
 
-The page is on GitHub Pages. Your list lives in a Google Sheet, and its Apps Script fetches chapter data
-from [MangaUpdates](https://www.mangaupdates.com) and [MangaDex](https://mangadex.org) when you open the page
-(anything older than 6 hours is checked again). Without a passphrase the page shows a sample list.
+The page is on GitHub Pages and your list lives in a Google Sheet. Chapter data comes from
+[MangaUpdates](https://www.mangaupdates.com) and [MangaDex](https://mangadex.org). Both refuse requests from
+Google's servers, so a GitHub Action fetches it and stores it in the Sheet, at about 06:00 and 18:00 IST and,
+with a token, whenever you open the page and the data is more than 6 hours old.
+Without a passphrase the page shows a sample list.
 
-## Set up or update the script
+## Set up
 
-1. In your Sheet, open **Extensions → Apps Script** and replace the code with `apps-script/Code.gs`.
+1. In your Sheet, open **Extensions → Apps Script** and paste `apps-script/Code.gs`.
 2. **Project Settings → Script properties**: `APP_KEY` = a long passphrase.
-   Then choose `setup` in the function list, press **Run** and allow access (once).
 3. New: **Deploy → New deployment → Web app** (Execute as *Me*, access *Anyone*).
    Updating: **Deploy → Manage deployments → edit → Version: New version**, which keeps the same URL.
 4. The URL goes in `web/config.js`.
-5. Optional: run `installTrigger` once in the editor to also refresh every 6 hours.
-
-Opening the web app URL in a browser shows whether both sources answer.
+5. In this repository: **Settings → Secrets and variables → Actions**, add the secret `APP_KEY` (same passphrase).
+6. To fetch when you open the page: create a [fine-grained token](https://github.com/settings/personal-access-tokens/new)
+   for this repository only, with **Actions: Read and write**, and add it as the script property `GH_TOKEN`.

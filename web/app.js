@@ -1,8 +1,8 @@
 (function () {
   var API = (window.MANHWA_CONFIG || {}).apiUrl;
-  var STALE_MS = 6 * 3600000, BATCH = 4;
+  var STALE_MS = 6 * 3600000, POLL_MS = 15000, GIVE_UP_MS = 10 * 60000;
   var $ = function (s) { return document.querySelector(s); };
-  var items = [], demo = true, tab = null, editing = null, checking = false, saving = Promise.resolve();
+  var items = [], demo = true, tab = null, editing = null, checking = 0, saving = Promise.resolve();
   var quips = null, quipTimer;
 
   function store(key, value) {
@@ -39,7 +39,7 @@
 
   function start() {
     demo = !(API && store('key'));
-    checking = false;
+    checking = 0;
     $('#check').hidden = $('#import').hidden = $('#lock').hidden = demo;
     $('#key').hidden = !demo;
     if (demo) {
@@ -52,7 +52,7 @@
     render();
     note(items.length ? '' : 'Opening your sheet…');
     api('list').then(function (r) {
-      if (r.version !== 2) throw new Error('Update Code.gs in Apps Script and deploy a new version.');
+      if (r.version !== 3) throw new Error('Update Code.gs in Apps Script and deploy a new version.');
       items = r.items;
       cache();
       render();
@@ -64,40 +64,50 @@
     });
   }
 
-  // Asks the script to fetch fresh chapter data, a few titles at a time.
+  // A GitHub job does the fetching. Start it, then watch the sheet fill in.
   function check(everything) {
     if (demo || checking) return;
-    var due = items.filter(function (i) {
-      return everything || !i.checkedAt || (i.info && i.info.error) || Date.now() - Date.parse(i.checkedAt) > STALE_MS;
-    }).map(function (i) { return i.id; });
+    var before = {};
+    items.forEach(function (i) {
+      var old = !i.checkedAt || (i.info && i.info.error) || Date.now() - Date.parse(i.checkedAt) > STALE_MS;
+      if (everything || old) before[i.id] = i.checkedAt || '';
+    });
+    var due = Object.keys(before);
     if (!due.length) return hideLoading();
-    checking = true;
-    var done = 0, failed = 0;
-    (function next() {
-      var ids = due.slice(done, done + BATCH);
-      if (!ids.length) {
-        checking = false;
-        hideLoading();
-        note(failed ? failed + (failed === 1 ? ' title' : ' titles') + ' could not be checked. Tap “Check now” to retry.' : '');
-        return;
-      }
-      note('Checking for new chapters, ' + done + ' of ' + due.length + '…');
-      progress(done, due.length);
-      saving.then(function () { return api('refresh', { ids: ids }); }).then(function (r) {
+    var run = checking = Date.now();
+    function stop(text) { checking = 0; hideLoading(); note(text); }
+
+    function poll() {
+      if (checking !== run) return; // signed out or restarted
+      api('list').then(function (r) {
+        if (checking !== run) return;
         r.items.forEach(function (fresh) {
-          if (fresh.info.error) failed++;
           var item = items.filter(function (i) { return i.id === fresh.id; })[0];
-          if (item && item.title === fresh.title && String(item.muId || '') === String(fresh.muId)) {
+          if (item && item.title === fresh.title && String(item.muId || '') === String(fresh.muId || '')) {
             item.info = fresh.info;
             item.checkedAt = fresh.checkedAt;
           }
         });
-        done += ids.length;
         cache();
         render();
-        next();
-      }).catch(function (e) { checking = false; hideLoading(); note('Stopped checking: ' + e.message); });
-    })();
+        var left = items.filter(function (i) { return i.id in before && (i.checkedAt || '') === before[i.id]; }).length;
+        if (!left) {
+          var failed = items.filter(function (i) { return i.info && i.info.error; }).length;
+          return stop(failed ? failed + (failed === 1 ? ' title' : ' titles') + ' could not be checked. They’ll be tried again.' : '');
+        }
+        if (Date.now() - run > GIVE_UP_MS) return stop('Still not finished. Look at the Actions tab on GitHub.');
+        note('Checking for new chapters, ' + (due.length - left) + ' of ' + due.length + '…');
+        progress(due.length - left, due.length);
+        setTimeout(poll, POLL_MS);
+      }).catch(function (e) { stop('Stopped checking: ' + e.message); });
+    }
+
+    note('Asking for new chapters…');
+    saving.then(function () { return api('refresh', { all: !!everything }); }).then(function (r) {
+      if (!r.started) return stop('New chapters are fetched at about 6 am and 6 pm.');
+      note('Checking for new chapters. This takes a few minutes…');
+      setTimeout(poll, POLL_MS);
+    }).catch(function (e) { stop(e.message); });
   }
 
   // Writes go one after another so quick taps land in order.
