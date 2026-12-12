@@ -203,7 +203,8 @@ def lookup(entry, previous):
         "type": series.get("type"),
         "latest": latest,
         "date": date,
-        "completed": bool(re.search(r"complete", status, re.I)) and not re.search(r"ongoing", status, re.I),
+        "completed": bool(re.search(r"complete", status, re.I)) and not re.search(r"ongoing", status, re.I)
+                     and not (stated and latest and latest > stated),  # a sequel season carried on
         "onHiatus": bool(re.search(r"hiatus", status, re.I)),
         "status": status,
         "cover": save_cover(sid, [u for u in (md_cover, image.get("original"), image.get("thumb")) if u]),
@@ -243,6 +244,10 @@ def main():
         info = result.get(entry["id"], {})
         print(f"{entry['title']} (read {entry.get('read')}) -> {info.get('name')} "
               f"ch {info.get('latest')} on {info.get('date')}", flush=True)
+    used = {v.get("cover") for v in result.values()}
+    for old_cover in COVERS.glob("*.jpg"):
+        if f"covers/{old_cover.name}" not in used:
+            old_cover.unlink()
     now = dt.datetime.now(dt.timezone.utc).isoformat(timespec="seconds")
     DATA.write_text(json.dumps({"updatedAt": now, "series": result}, indent=1, ensure_ascii=False) + "\n")
     if library and len(failed) == len(library):
