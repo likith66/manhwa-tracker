@@ -3,56 +3,83 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <meta name="theme-color" content="#0f1115">
+  <meta name="theme-color" content="#14121f">
   <title>Manhwa tracker</title>
   <link rel="icon" href="icon.svg" type="image/svg+xml">
   <link rel="apple-touch-icon" href="icon-192.png">
   <link rel="manifest" href="manifest.webmanifest">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,400;12..96,600;12..96,800&display=swap">
   <link rel="stylesheet" href="styles.css">
 </head>
 <body>
   <header>
-    <div class="bar">
-      <h1>Manhwa tracker</h1>
-      <button id="add" class="primary">+ Add</button>
-      <button id="sync" title="Sheet sync" hidden>Sync</button>
-    </div>
-    <input id="search" type="search" placeholder="Search titles" aria-label="Search titles">
-    <div class="bar">
-      <nav id="filters" aria-label="Filter"></nav>
-      <select id="sort" aria-label="Sort">
-        <option value="recent">Latest release</option>
-        <option value="behind">Most unread</option>
-        <option value="title">Title</option>
-      </select>
-    </div>
-    <p id="note" role="status"></p>
+    <h1>Manhwa</h1>
+    <button id="check" hidden>Check now</button>
+    <button id="key">My list</button>
+    <button id="add" class="solid">Add</button>
   </header>
-  <main id="grid"></main>
-  <footer>Data and covers from <a href="https://www.mangaupdates.com">MangaUpdates</a> and <a href="https://mangadex.org">MangaDex</a>. <span id="updated"></span></footer>
+  <p id="note" role="status"></p>
+
+  <section id="fresh" hidden>
+    <h2>New this week</h2>
+    <div id="shelf"></div>
+  </section>
+
+  <nav id="tabs" aria-label="Show"></nav>
+  <input id="search" type="search" placeholder="Search your titles" aria-label="Search your titles">
+  <main id="list"></main>
+  <footer>Chapter data and covers from <a href="https://www.mangaupdates.com">MangaUpdates</a> and <a href="https://mangadex.org">MangaDex</a>.
+    <button id="import" class="link" hidden>Import a list</button>
+    <button id="lock" class="link" hidden>Sign out on this device</button>
+  </footer>
+
+  <div id="toast" role="status" hidden><span></span><button>Undo</button></div>
 
   <dialog id="editor">
     <form method="dialog">
-      <h2 id="editorHead">Edit</h2>
-      <label>Title <input name="title" required></label>
-      <label>Last chapter read <input name="read" type="number" min="0" step="any" required inputmode="decimal"></label>
+      <div id="art"><img alt="" referrerpolicy="no-referrer"><h2 tabindex="-1" autofocus></h2></div>
+      <label class="titleField">Title <input name="title" required></label>
+      <label>Last chapter read
+        <span class="stepper">
+          <button type="button" data-step="-1" aria-label="One less">−</button>
+          <input name="read" type="number" min="0" step="any" required inputmode="decimal">
+          <button type="button" data-step="1" aria-label="One more">+</button>
+        </span>
+      </label>
+      <button type="button" id="all" class="wide"></button>
       <details>
         <summary>Fix wrong match or numbers</summary>
         <label>Matched series <select name="match"></select></label>
         <label>Or paste a MangaUpdates series link <input name="link" type="url" placeholder="https://www.mangaupdates.com/series/…"></label>
-        <label>Latest chapter (overrides) <input name="latest" type="number" min="0" step="any"></label>
-        <label>Released on (overrides) <input name="date" type="date"></label>
+        <label>Latest chapter, set by you <input name="latest" type="number" min="0" step="any"></label>
+        <label>Released on, set by you <input name="date" type="date"></label>
       </details>
       <p id="links"></p>
       <div class="actions">
         <button type="button" id="remove" class="danger">Delete</button>
         <button value="cancel" formnovalidate>Cancel</button>
-        <button value="save" class="primary">Save</button>
+        <button value="save" class="solid">Save</button>
       </div>
     </form>
   </dialog>
+
+  <dialog id="importer">
+    <form method="dialog">
+      <h2>Import your list</h2>
+      <p>One title per line, like <b>Nano machine - 342</b>. Titles already in your sheet are left alone.</p>
+      <textarea name="text" rows="10" aria-label="Your list"></textarea>
+      <label>Or choose a file <input name="file" type="file" accept=".txt,.json,text/plain,application/json"></label>
+      <div class="actions">
+        <button value="cancel">Cancel</button>
+        <button value="import" class="solid">Import</button>
+      </div>
+    </form>
+  </dialog>
+
   <script src="config.js"></script>
   <script src="logic.js"></script>
+  <script src="demo/demo.js"></script>
   <script src="app.js"></script>
 </body>
 </html>

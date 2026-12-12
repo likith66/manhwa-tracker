@@ -3,24 +3,17 @@
 Tracks the last chapter you read, shows the cover, the highest available chapter and its release date,
 and marks a series as Hiatus when nothing new has appeared for more than two months.
 
-Chapter data comes from [MangaUpdates](https://www.mangaupdates.com) and [MangaDex](https://mangadex.org).
-A GitHub Action refreshes it at about 06:00 and 18:00 IST.
+The page is on GitHub Pages. Your list lives in a Google Sheet, and its Apps Script fetches chapter data
+from [MangaUpdates](https://www.mangaupdates.com) and [MangaDex](https://mangadex.org) when you open the page
+(anything older than 6 hours is checked again). Without a passphrase the page shows a sample list.
 
-## Turn it on
+## Set up or update the script
 
-In the repository: **Settings → Pages → Source: GitHub Actions**. Then **Actions → Update chapters and deploy → Run workflow**.
+1. In your Sheet, open **Extensions → Apps Script** and replace the code with `apps-script/Code.gs`.
+2. **Project Settings → Script properties**: `APP_KEY` = a long passphrase.
+3. New: **Deploy → New deployment → Web app** (Execute as *Me*, access *Anyone*).
+   Updating: **Deploy → Manage deployments → edit → Version: New version**, which keeps the same URL.
+4. The URL goes in `web/config.js`.
+5. Optional: run `installTrigger` once in the editor to also refresh every 6 hours.
 
-## Sync with a Google Sheet (optional)
-
-Without this, progress stays in the browser you use.
-
-1. Create a Google Sheet, open **Extensions → Apps Script**, and paste `apps-script/Code.gs`.
-2. In **Project Settings → Script properties**, add `APP_KEY` with a long passphrase.
-3. **Deploy → New deployment → Web app**. Execute as *Me*, access *Anyone*. Copy the URL.
-4. Put the URL in `web/config.js`.
-5. In the repository: **Settings → Secrets and variables → Actions**, add the secret `APP_KEY`.
-6. On the site, tap **Sync** and enter the passphrase.
-
-An empty sheet is filled with the list in your browser. With sync on, titles you add are fetched at the next run.
-
-Note that the repository and site are public, so `web/data` shows which titles are tracked.
+Opening the web app URL in a browser shows whether both sources answer.

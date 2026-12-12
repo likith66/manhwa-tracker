@@ -12,9 +12,11 @@
     return date < cut.toISOString().slice(0, 10);
   }
 
+  function num(v) { return v === null || v === undefined || v === '' || isNaN(Number(v)) ? null : Number(v); }
+
   // Combine what you track with what was fetched.
-  function view(item, info, today) {
-    info = info || {};
+  function view(item, today) {
+    var info = item.info || {};
     if (item.muId && info.muId && String(item.muId) !== String(info.muId)) info = {}; // new match, not fetched yet
     var latest = num(item.latest), date = item.date || null;
     var fetched = num(info.latest);
@@ -24,22 +26,37 @@
     return {
       latest: latest, date: date, unread: unread, state: state,
       cover: info.cover || null,
-      mismatch: latest !== null && item.read > latest,
-      pending: !info.muId && latest === null
+      ahead: latest !== null && item.read > latest,
+      unmatched: !!item.info && !info.muId && latest === null
     };
   }
 
-  function num(v) { return v === null || v === undefined || v === '' || isNaN(Number(v)) ? null : Number(v); }
-
-  // mangaupdates.com/series/<base36 id>/name -> numeric id, kept as a string (it can exceed 2^53).
+  // mangaupdates.com/series/<base36 id>/name -> numeric id.
   function idFromLink(link) {
     var m = /mangaupdates\.com\/series\/([0-9a-z]+)(?:[\/?#]|$)/i.exec(link || '');
-    if (!m || typeof BigInt !== 'function') return null;
-    var n = BigInt(0);
-    m[1].toLowerCase().split('').forEach(function (c) { n = n * BigInt(36) + BigInt(parseInt(c, 36)); });
-    return n.toString();
+    return m ? String(parseInt(m[1], 36)) : null;
   }
 
-  var api = { isStale: isStale, view: view, idFromLink: idFromLink };
+  function slug(title) {
+    return title.toLowerCase().replace(/['’]/g, '').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'title';
+  }
+
+  // Accepts notepad lines like "Hero killer - 226", or a JSON list.
+  function parseList(text) {
+    text = text.trim();
+    if (text.charAt(0) === '[') {
+      return { items: JSON.parse(text).filter(function (i) { return i && i.id && i.title; }), skipped: [] };
+    }
+    var items = [], skipped = [];
+    text.split('\n').forEach(function (line) {
+      line = line.trim();
+      if (!line) return;
+      var m = /^(.*\S)\s*[-–—:]\s*(\d+(?:\.\d+)?)$/.exec(line);
+      if (m) items.push({ id: slug(m[1]), title: m[1], read: Number(m[2]) }); else skipped.push(line);
+    });
+    return { items: items, skipped: skipped };
+  }
+
+  var api = { isStale: isStale, view: view, idFromLink: idFromLink, parseList: parseList, slug: slug };
   if (typeof module !== 'undefined') module.exports = api; else root.Logic = api;
 })(this);

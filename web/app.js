@@ -1,7 +1,8 @@
 (function () {
   var API = (window.MANHWA_CONFIG || {}).apiUrl;
+  var STALE_MS = 6 * 3600000, BATCH = 4;
   var $ = function (s) { return document.querySelector(s); };
-  var items = [], data = { series: {} }, filter = 'all', editing = null;
+  var items = [], demo = true, tab = null, editing = null, checking = false, saving = Promise.resolve();
 
   function store(key, value) {
     try {
@@ -14,12 +15,16 @@
     var d = new Date();
     return new Date(d - d.getTimezoneOffset() * 60000).toISOString().slice(0, 10);
   }
-  function getJSON(url) {
-    return fetch(url, { cache: 'no-cache' }).then(function (r) {
-      if (!r.ok) throw new Error(url + ' ' + r.status);
-      return r.json();
-    });
+  function daysSince(date) { return Math.round((Date.parse(today()) - Date.parse(date)) / 86400000); }
+  function ago(date) {
+    var days = daysSince(date);
+    if (days <= 0) return 'today';
+    if (days === 1) return 'yesterday';
+    if (days < 31) return days + ' days ago';
+    var months = Math.max(1, Math.floor(days / 30.44));
+    return months < 12 ? months + (months === 1 ? ' month ago' : ' months ago') : 'over a year ago';
   }
+
   function api(action, extra) {
     var body = Object.assign({ key: store('key'), action: action }, extra);
     // No Content-Type header: keeps this a simple request that Apps Script accepts.
@@ -27,37 +32,77 @@
       .then(function (r) { return r.json(); })
       .then(function (r) { if (!r.ok) throw new Error(r.error); return r; });
   }
-  var synced = function () { return API && store('key'); };
+  function cache() { if (!demo) store('cache', items); }
 
-  function load() {
-    Promise.all([getJSON('data/series.json'), getJSON('data/library.json')]).then(function (res) {
-      data = res[0];
-      items = store('items') || res[1];
-      $('#updated').textContent = data.updatedAt
-        ? 'Last checked ' + new Date(data.updatedAt).toLocaleString() + '.'
-        : 'Chapters have not been fetched yet.';
-      render();
-      if (synced()) pull();
-    }).catch(function (e) { note('Could not load: ' + e.message); });
-  }
+  /* ---------- data ---------- */
 
-  // The sheet is the master copy. An empty sheet is filled from this browser.
-  function pull() {
-    note('Syncing…');
-    return api('list').then(function (r) {
-      if (r.items.length) return r.items;
-      return api('import', { items: items }).then(function () { return items; });
-    }).then(function (list) {
-      items = list; store('items', items); note(''); render();
-    }).catch(function (e) { note('Sync failed: ' + e.message); });
-  }
-
-  function persist(action, payload) {
-    store('items', items);
+  function start() {
+    demo = !(API && store('key'));
+    $('#check').hidden = $('#import').hidden = $('#lock').hidden = demo;
+    $('#key').hidden = !demo;
+    if (demo) {
+      items = JSON.parse(JSON.stringify(window.MANHWA_DEMO));
+      note('This is a sample list. Tap “My list” to open yours.');
+      return render();
+    }
+    items = store('cache') || [];
     render();
-    if (synced()) api(action, payload).then(function () { note(''); })
-      .catch(function (e) { note('Not saved to the sheet: ' + e.message); });
+    note(items.length ? '' : 'Opening your sheet…');
+    api('list').then(function (r) {
+      if (r.version !== 2) throw new Error('Update Code.gs in Apps Script and deploy a new version.');
+      items = r.items;
+      cache();
+      render();
+      note(items.length ? '' : 'Your sheet is empty. Use “Import a list” at the bottom, or Add.');
+      check(false);
+    }).catch(function (e) {
+      note('Could not open your sheet: ' + e.message);
+      if (e.message === 'Wrong passphrase') { store('key', ''); store('cache', []); $('#key').hidden = false; }
+    });
   }
+
+  // Asks the script to fetch fresh chapter data, a few titles at a time.
+  function check(everything) {
+    if (demo || checking) return;
+    var due = items.filter(function (i) {
+      return everything || !i.checkedAt || Date.now() - Date.parse(i.checkedAt) > STALE_MS;
+    }).map(function (i) { return i.id; });
+    if (!due.length) return;
+    checking = true;
+    var done = 0;
+    (function next() {
+      var ids = due.slice(done, done + BATCH);
+      if (!ids.length) { checking = false; note(''); return; }
+      note('Checking for new chapters, ' + done + ' of ' + due.length + '…');
+      saving.then(function () { return api('refresh', { ids: ids }); }).then(function (r) {
+        r.items.forEach(function (fresh) {
+          var item = items.filter(function (i) { return i.id === fresh.id; })[0];
+          if (item && item.title === fresh.title && String(item.muId || '') === String(fresh.muId)) {
+            item.info = fresh.info;
+            item.checkedAt = fresh.checkedAt;
+          }
+        });
+        done += ids.length;
+        cache();
+        render();
+        next();
+      }).catch(function (e) { checking = false; note('Stopped checking: ' + e.message); });
+    })();
+  }
+
+  // Writes go one after another so quick taps land in order.
+  function send(action, payload) {
+    cache();
+    render();
+    if (demo) return;
+    var copy = JSON.parse(JSON.stringify(payload));
+    if (copy.item) { delete copy.item.info; delete copy.item.checkedAt; }
+    saving = saving.then(function () { return api(action, copy); }).then(function () {})
+      .catch(function (e) { note('Not saved to your sheet: ' + e.message); });
+    return saving;
+  }
+
+  /* ---------- screen ---------- */
 
   function el(tag, cls, text) {
     var n = document.createElement(tag);
@@ -65,104 +110,155 @@
     if (text !== undefined) n.textContent = text;
     return n;
   }
-  function ago(date) {
-    var days = Math.round((Date.parse(today()) - Date.parse(date)) / 86400000);
-    if (days <= 0) return 'today';
-    if (days === 1) return 'yesterday';
-    if (days < 31) return days + ' days ago';
-    var months = Math.floor(days / 30.44);
-    if (months < 12) return Math.max(1, months) + ' mo ago';
-    return Math.floor(days / 365) + ' yr ago';
+  function cover(item, v) {
+    var box = el('span', 'cover');
+    box.appendChild(el('span', 'initial', item.title.charAt(0).toUpperCase()));
+    if (v.cover) {
+      var img = el('img');
+      img.alt = ''; img.loading = 'lazy'; img.referrerPolicy = 'no-referrer';
+      img.onerror = function () { img.remove(); };
+      img.src = v.cover;
+      box.appendChild(img);
+    }
+    return box;
   }
 
-  var FILTERS = [['all', 'All'], ['unread', 'Unread'], ['caught', 'Caught up'], ['hiatus', 'Hiatus'], ['completed', 'Completed']];
-  function matches(v, f) {
-    if (f === 'unread') return v.unread > 0;
-    if (f === 'caught') return v.latest !== null && v.unread === 0;
-    if (f === 'hiatus' || f === 'completed') return v.state === f;
+  var TABS = [['unread', 'Unread'], ['caught', 'Caught up'], ['hiatus', 'Hiatus'], ['all', 'All']];
+  function inTab(v, t) {
+    if (t === 'unread') return v.unread > 0 && v.state !== 'hiatus';
+    if (t === 'caught') return v.unread === 0 && v.state !== 'hiatus';
+    if (t === 'hiatus') return v.state === 'hiatus';
     return true;
   }
 
   function render() {
-    var all = items.map(function (item) {
-      return { item: item, v: Logic.view(item, data.series[item.id], today()) };
+    var all = items.map(function (item) { return { item: item, v: Logic.view(item, today()) }; })
+      .sort(function (a, b) {
+        return (b.v.date || '').localeCompare(a.v.date || '') || a.item.title.localeCompare(b.item.title);
+      });
+    if (!tab && all.length) tab = all.some(function (x) { return inTab(x.v, 'unread'); }) ? 'unread' : 'all';
+
+    var fresh = all.filter(function (x) { return x.v.unread && x.v.date && daysSince(x.v.date) <= 7; });
+    var shelf = $('#shelf'), left = shelf.scrollLeft;
+    shelf.textContent = '';
+    fresh.forEach(function (x) {
+      var b = el('button', 'poster');
+      var c = cover(x.item, x.v);
+      c.appendChild(el('span', 'burst', '+' + x.v.unread));
+      b.appendChild(c);
+      b.appendChild(el('strong', '', x.item.title));
+      b.appendChild(el('span', 'soft', 'Ch ' + x.v.latest + ', ' + ago(x.v.date)));
+      b.onclick = function () { open(x.item); };
+      shelf.appendChild(b);
     });
-    var nav = $('#filters');
+    shelf.scrollLeft = left;
+    $('#fresh').hidden = !fresh.length;
+
+    var nav = $('#tabs');
     nav.textContent = '';
-    FILTERS.forEach(function (f) {
-      var count = all.filter(function (x) { return matches(x.v, f[0]); }).length;
-      var b = el('button', filter === f[0] ? 'on' : '', f[1] + ' ' + count);
-      b.onclick = function () { filter = f[0]; render(); };
+    TABS.forEach(function (t) {
+      var b = el('button', '', t[1]);
+      b.appendChild(el('span', '', String(all.filter(function (x) { return inTab(x.v, t[0]); }).length)));
+      b.setAttribute('aria-pressed', String(tab === t[0]));
+      b.onclick = function () { tab = t[0]; render(); };
       nav.appendChild(b);
     });
-    var q = $('#search').value.trim().toLowerCase(), sort = $('#sort').value;
+
+    var q = $('#search').value.trim().toLowerCase();
     var shown = all.filter(function (x) {
-      return matches(x.v, filter) && x.item.title.toLowerCase().indexOf(q) !== -1;
-    }).sort(function (a, b) {
-      if (sort === 'behind' && a.v.unread !== b.v.unread) return b.v.unread - a.v.unread;
-      if (sort === 'recent' && a.v.date !== b.v.date) return (b.v.date || '').localeCompare(a.v.date || '');
-      return a.item.title.localeCompare(b.item.title);
+      return q ? x.item.title.toLowerCase().indexOf(q) !== -1 : inTab(x.v, tab || 'all'); // search looks everywhere
     });
-    var grid = $('#grid');
-    grid.textContent = '';
-    shown.forEach(function (x) { grid.appendChild(card(x.item, x.v)); });
-    if (!shown.length) grid.appendChild(el('p', 'empty', 'Nothing here.'));
+    var list = $('#list');
+    list.textContent = '';
+    shown.forEach(function (x) { list.appendChild(row(x.item, x.v)); });
+    if (!shown.length && items.length) {
+      list.appendChild(el('p', 'soft', q ? 'No title matches that.' : 'Nothing in this tab.'));
+    }
   }
 
-  function card(item, v) {
+  function row(item, v) {
     var box = el('article');
-    var cover = el('button', 'cover');
-    cover.setAttribute('aria-label', 'Edit ' + item.title);
-    cover.onclick = function () { open(item); };
-    cover.appendChild(el('span', 'initial', item.title.charAt(0)));
-    if (v.cover) {
-      var img = el('img');
-      img.src = v.cover; img.alt = ''; img.loading = 'lazy';
-      img.onerror = function () { img.remove(); };
-      cover.appendChild(img);
-    }
-    if (v.state === 'hiatus') cover.appendChild(el('span', 'pill hiatus', '⏸ Hiatus'));
-    if (v.state === 'completed') cover.appendChild(el('span', 'pill done', '✓ Completed'));
-    if (v.unread) cover.appendChild(el('span', 'pill new', v.unread + ' unread'));
-    box.appendChild(cover);
-    box.appendChild(el('h2', '', item.title));
-    box.appendChild(el('p', 'count', 'Ch ' + item.read + ' / ' + (v.latest === null ? '?' : v.latest)));
-    var when = v.date ? 'Latest ' + ago(v.date) : v.pending ? 'Waiting for next update' : 'Release date unknown';
-    var p = el('p', 'when', v.mismatch ? 'You are ahead of the source' : when);
-    if (v.date) p.title = v.date;
-    box.appendChild(p);
-    var plus = el('button', 'plus', '+1 read');
-    plus.onclick = function () {
-      item.read = Math.floor(Number(item.read)) + 1;
-      persist('save', { item: item });
-    };
+    var main = el('button', 'main');
+    main.onclick = function () { open(item); };
+    main.appendChild(cover(item, v));
+    var text = el('span', 'text');
+    text.appendChild(el('strong', '', item.title));
+    var count = el('span', 'count');
+    count.appendChild(el('b', '', String(item.read)));
+    count.appendChild(document.createTextNode(' of ' + (v.latest === null ? '?' : v.latest)));
+    text.appendChild(count);
+    var gauge = el('span', 'gauge' + (v.unread ? ' behind' : ''));
+    var fill = el('span');
+    fill.style.width = v.latest ? Math.min(v.unread ? 97 : 100, item.read / v.latest * 100) + '%' : '0';
+    gauge.appendChild(fill);
+    text.appendChild(gauge);
+    var meta = el('span', 'meta');
+    if (v.state === 'hiatus') meta.appendChild(el('span', 'pill hiatus', '⏸ Hiatus'));
+    if (v.state === 'completed') meta.appendChild(el('span', 'pill done', '✓ Completed'));
+    var words = v.unmatched ? 'No match found, tap to fix'
+      : v.ahead ? 'You’re ahead of the source'
+      : v.latest === null ? (demo ? 'Sample title' : 'Waiting to be checked')
+      : (v.unread ? v.unread + ' new' : 'Caught up') + (v.date ? ', ' + ago(v.date) : '');
+    meta.appendChild(el('span', v.unread ? 'hot' : 'soft', words));
+    text.appendChild(meta);
+    main.appendChild(text);
+    box.appendChild(main);
+    var plus = el('button', 'plus', '+1');
+    plus.setAttribute('aria-label', 'Mark one more chapter of ' + item.title + ' read');
+    plus.onclick = function () { setRead(item, Math.floor(Number(item.read)) + 1); };
     box.appendChild(plus);
     return box;
   }
 
+  var toastTimer;
+  function setRead(item, read) {
+    var before = item.read;
+    item.read = read;
+    send('save', { item: item });
+    var toast = $('#toast');
+    toast.querySelector('span').textContent = item.title + ': chapter ' + read + ' read';
+    toast.querySelector('button').onclick = function () {
+      toast.hidden = true;
+      item.read = before;
+      send('save', { item: item });
+    };
+    toast.hidden = false;
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(function () { toast.hidden = true; }, 5000);
+  }
+
+  /* ---------- dialogs ---------- */
+
   function open(item) {
     editing = item;
-    var form = $('#editor form'), info = item ? data.series[item.id] || {} : {};
+    var form = $('#editor form'), f = form.elements, info = item ? item.info || {} : {};
+    var v = item ? Logic.view(item, today()) : { cover: null, latest: null };
     form.reset();
-    $('#editorHead').textContent = item ? 'Edit' : 'Add a title';
+    $('#art h2').textContent = item ? item.title : 'Add a title';
+    var img = $('#art img');
+    img.hidden = !v.cover;
+    if (v.cover) img.src = v.cover; else img.removeAttribute('src');
     $('#remove').hidden = !item;
-    var sel = form.elements.match;
-    sel.textContent = '';
-    sel.appendChild(new Option(info.name ? 'Keep: ' + info.name : 'Automatic', ''));
+    f.match.textContent = '';
+    f.match.appendChild(new Option(info.name ? 'Keep: ' + info.name : 'Automatic', ''));
     (info.candidates || []).forEach(function (c) {
-      sel.appendChild(new Option([c.title, c.type, c.year].filter(Boolean).join(' · '), c.muId));
+      f.match.appendChild(new Option([c.title, c.type, c.year].filter(Boolean).join(', '), c.muId));
     });
     if (item) {
-      form.elements.title.value = item.title;
-      form.elements.read.value = item.read;
-      form.elements.latest.value = item.latest == null ? '' : item.latest;
-      form.elements.date.value = item.date || '';
+      f.title.value = item.title;
+      f.read.value = item.read;
+      f.latest.value = item.latest == null ? '' : item.latest;
+      f.date.value = item.date || '';
     }
+    var all = $('#all');
+    all.hidden = v.latest === null || !item || item.read >= v.latest;
+    all.textContent = 'I’ve read up to chapter ' + v.latest;
+    all.onclick = function () { f.read.value = v.latest; };
     var links = $('#links');
     links.textContent = '';
     [['MangaUpdates', info.url], ['MangaDex', info.mdUrl]].forEach(function (l) {
-      if (!l[1]) return;
-      var a = el('a', '', 'Open on ' + l[0]);
+      if (!l[1] || l[1].indexOf('https://') !== 0) return;
+      var a = el('a', '', 'View on ' + l[0]);
       a.href = l[1]; a.target = '_blank'; a.rel = 'noopener';
       links.appendChild(a);
     });
@@ -170,43 +266,84 @@
     $('#editor').showModal();
   }
 
+  Array.prototype.forEach.call(document.querySelectorAll('[data-step]'), function (b) {
+    b.onclick = function () {
+      var input = $('#editor [name=read]');
+      input.value = Math.max(0, Math.floor(Number(input.value)) + Number(b.dataset.step));
+    };
+  });
+
   $('#editor').addEventListener('close', function () {
     if (this.returnValue !== 'save') return;
     var f = this.querySelector('form').elements;
     var title = f.title.value.trim();
     if (!title) return;
-    var item = editing || {
-      id: (title.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'title') + '-' + Date.now().toString(36)
-    };
-    if (editing && editing.title !== title) { delete item.muId; delete item.alt; }
+    var item = editing || { id: Logic.slug(title) + '-' + Date.now().toString(36) };
+    var renamed = editing && editing.title !== title;
+    if (renamed) { delete item.muId; delete item.alt; delete item.info; }
+    var linked = Logic.idFromLink(f.link.value), chosen = linked || f.match.value;
+    var relook = !editing || renamed || (chosen && chosen !== item.muId);
     item.title = title;
     item.read = Number(f.read.value);
-    var linked = Logic.idFromLink(f.link.value), chosen = linked || f.match.value;
     if (chosen) item.muId = chosen;
     item.latest = f.latest.value === '' ? '' : Number(f.latest.value);
     item.date = f.date.value;
+    if (relook) delete item.checkedAt;
     if (!editing) items.push(item);
-    persist('save', { item: item });
+    var saved = send('save', { item: item });
+    if (relook && saved) saved.then(function () { check(false); });
     if (f.link.value && !linked) note('That link was not a MangaUpdates series page.');
   });
+
   $('#remove').onclick = function () {
-    if (!editing || !confirm('Delete "' + editing.title + '"?')) return;
+    if (!editing || !confirm('Delete “' + editing.title + '”?')) return;
     $('#editor').close('cancel');
     items = items.filter(function (i) { return i !== editing; });
-    persist('delete', { id: editing.id });
+    send('delete', { id: editing.id });
+  };
+
+  $('#import').onclick = function () {
+    var d = $('#importer');
+    d.querySelector('form').reset();
+    d.returnValue = '';
+    d.showModal();
+  };
+  $('#importer [name=file]').onchange = function () {
+    var file = this.files[0];
+    if (file) file.text().then(function (t) { $('#importer textarea').value = t; });
+  };
+  $('#importer').addEventListener('close', function () {
+    if (this.returnValue !== 'import') return;
+    var parsed;
+    try { parsed = Logic.parseList(this.querySelector('textarea').value); }
+    catch (e) { return note('That list could not be read.'); }
+    if (!parsed.items.length) return note('No titles found. Write one per line, like “Nano machine - 342”.');
+    note('Importing ' + parsed.items.length + ' titles…');
+    api('import', { items: parsed.items }).then(function (r) {
+      items = r.items;
+      tab = null;
+      cache();
+      render();
+      note(parsed.skipped.length ? 'Skipped lines without a chapter: ' + parsed.skipped.join('; ') : '');
+      check(false);
+    }).catch(function (e) { note('Import failed: ' + e.message); });
+  });
+
+  $('#key').onclick = function () {
+    var key = prompt('Your passphrase (APP_KEY in Apps Script)');
+    if (!key || !key.trim()) return;
+    store('key', key.trim());
+    tab = null;
+    start();
+  };
+  $('#lock').onclick = function () {
+    store('key', '');
+    store('cache', []);
+    tab = null;
+    start();
   };
   $('#add').onclick = function () { open(null); };
+  $('#check').onclick = function () { check(true); };
   $('#search').oninput = render;
-  $('#sort').onchange = function () { store('sort', this.value); render(); };
-  if (store('sort')) $('#sort').value = store('sort');
-  if (API) {
-    $('#sync').hidden = false;
-    $('#sync').onclick = function () {
-      var key = prompt('Passphrase (the APP_KEY you set in Apps Script)', store('key') || '');
-      if (key === null) return;
-      store('key', key.trim());
-      if (key.trim()) pull(); else note('Sync is off on this device.');
-    };
-  }
-  load();
+  start();
 })();
