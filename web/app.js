@@ -12,11 +12,15 @@
       localStorage.setItem('manhwa.' + key, JSON.stringify(value));
     } catch (e) { return null; }
   }
-  var noteTimer;
-  function note(text) { // only for things that went wrong
-    $('#note').textContent = text || '';
-    clearTimeout(noteTimer);
-    if (text) noteTimer = setTimeout(function () { $('#note').textContent = ''; }, 10000);
+  // Only for things that went wrong: a short pop-up at the bottom, never a line on the page.
+  function note(text) {
+    if (!text) return;
+    var toast = $('#toast');
+    toast.querySelector('span').textContent = text;
+    toast.querySelector('button').hidden = true;
+    toast.hidden = false;
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(function () { toast.hidden = true; }, 6000);
   }
   function busy(on) { $('#gear').classList.toggle('busy', on); }
   function today() {
@@ -47,7 +51,8 @@
   function start() {
     demo = !(API && store('key'));
     checking = 0;
-    $('#check').hidden = $('#import').hidden = $('#lock').hidden = demo;
+    $('#import').hidden = $('#lock').hidden = demo;
+    $('#check').hidden = true;
     $('#key').hidden = !demo;
     if (demo) {
       items = JSON.parse(JSON.stringify(window.MANHWA_DEMO));
@@ -56,8 +61,11 @@
     }
     items = store('cache') || [];
     render();
-    note('');
     busy(false);
+    // Only offer "Check now" when the script is able to start a fetch.
+    fetch(API).then(function (r) { return r.json(); })
+      .then(function (r) { $('#check').hidden = demo || !r.canStartFetch; })
+      .catch(function () {});
     if (!items.length) showLoading('Opening your sheet…');
     api('list').then(function (r) {
       if (r.version !== 3) throw new Error('Update Code.gs in Apps Script and deploy a new version.');
@@ -111,7 +119,7 @@
 
     busy(true);
     saving.then(function () { return api('refresh', { all: !!everything }); }).then(function (r) {
-      if (!r.started) return stop(everything ? 'Couldn’t start a check. Add GH_TOKEN in Apps Script.' : '');
+      if (!r.started) return stop();
       setTimeout(poll, POLL_MS);
     }).catch(function (e) { stop(e.message); });
   }
@@ -380,6 +388,7 @@
     send('save', { item: item });
     var toast = $('#toast');
     toast.querySelector('span').textContent = item.title + ': chapter ' + read + ' read';
+    toast.querySelector('button').hidden = false;
     toast.querySelector('button').onclick = function () {
       toast.hidden = true;
       item.read = before;
