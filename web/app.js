@@ -12,7 +12,13 @@
       localStorage.setItem('manhwa.' + key, JSON.stringify(value));
     } catch (e) { return null; }
   }
-  function note(text) { $('#note').textContent = text || ''; }
+  var noteTimer;
+  function note(text) { // only for things that went wrong
+    $('#note').textContent = text || '';
+    clearTimeout(noteTimer);
+    if (text) noteTimer = setTimeout(function () { $('#note').textContent = ''; }, 10000);
+  }
+  function busy(on) { $('#gear').classList.toggle('busy', on); }
   function today() {
     var d = new Date();
     return new Date(d - d.getTimezoneOffset() * 60000).toISOString().slice(0, 10);
@@ -45,13 +51,13 @@
     $('#key').hidden = !demo;
     if (demo) {
       items = JSON.parse(JSON.stringify(window.MANHWA_DEMO));
-      note('This is a sample list. Tap “My list” to open yours.');
       render();
       return;
     }
     items = store('cache') || [];
     render();
-    note(items.length ? '' : 'Opening your sheet…');
+    note('');
+    busy(false);
     if (!items.length) showLoading('Opening your sheet…');
     api('list').then(function (r) {
       if (r.version !== 3) throw new Error('Update Code.gs in Apps Script and deploy a new version.');
@@ -59,7 +65,6 @@
       items = r.items;
       cache();
       render();
-      note(items.length ? '' : 'Your sheet is empty. Use “Import a list” at the bottom, or Add.');
       check(false);
     }).catch(function (e) {
       hideLoading();
@@ -79,7 +84,7 @@
     var due = Object.keys(before);
     if (!due.length) return hideLoading();
     var run = checking = Date.now();
-    function stop(text) { checking = 0; hideLoading(); note(text); }
+    function stop(text) { checking = 0; busy(false); hideLoading(); note(text); }
 
     function poll() {
       if (checking !== run) return; // signed out or restarted
@@ -96,20 +101,17 @@
         render();
         var left = items.filter(function (i) { return i.id in before && (i.checkedAt || '') === before[i.id]; }).length;
         if (!left) {
-          var failed = items.filter(function (i) { return i.info && i.info.error; }).length;
-          return stop(failed ? failed + (failed === 1 ? ' title' : ' titles') + ' could not be checked. They’ll be tried again.' : '');
+          return stop(); // anything that failed is tried again next time
         }
         if (Date.now() - run > GIVE_UP_MS) return stop('Still not finished. Look at the Actions tab on GitHub.');
-        note('Checking for new chapters, ' + (due.length - left) + ' of ' + due.length + '…');
         progress(due.length - left, due.length);
         setTimeout(poll, POLL_MS);
       }).catch(function (e) { stop('Stopped checking: ' + e.message); });
     }
 
-    note('Asking for new chapters…');
+    busy(true);
     saving.then(function () { return api('refresh', { all: !!everything }); }).then(function (r) {
-      if (!r.started) return stop('New chapters are fetched at about 6 am and 6 pm.');
-      note('Checking for new chapters. This takes a few minutes…');
+      if (!r.started) return stop(everything ? 'Couldn’t start a check. Add GH_TOKEN in Apps Script.' : '');
       setTimeout(poll, POLL_MS);
     }).catch(function (e) { stop(e.message); });
   }
@@ -604,8 +606,25 @@
       $('#viewToggle').focus();
     };
   });
-  document.addEventListener('click', function (e) { if (!$('#views').contains(e.target)) showMenu(false); });
-  document.addEventListener('keydown', function (e) { if (e.key === 'Escape') showMenu(false); });
+
+  function showSettings(open) {
+    $('#menu').hidden = !open;
+    $('#gear').setAttribute('aria-expanded', String(open));
+  }
+  $('#gear').onclick = function () { showSettings($('#menu').hidden); };
+  $('#menu').addEventListener('click', function (e) { if (e.target.closest('button, a')) showSettings(false); });
+
+  // Close an open menu when you touch, scroll or tab anywhere else.
+  // (iPhones send no click for taps on empty space, so watch the touch itself.)
+  var MENUS = [['#views', showMenu], ['#settings', showSettings]];
+  function closeOthers(target) {
+    MENUS.forEach(function (m) { if (!target || !$(m[0]).contains(target)) m[1](false); });
+  }
+  document.addEventListener('pointerdown', function (e) { closeOthers(e.target); });
+  document.addEventListener('focusin', function (e) { closeOthers(e.target); });
+  window.addEventListener('scroll', function () { closeOthers(); }, { passive: true });
+  window.addEventListener('blur', function () { closeOthers(); });
+  document.addEventListener('keydown', function (e) { if (e.key === 'Escape') closeOthers(); });
   setLayout(store('view'));
   start();
   if (demo) openGate();

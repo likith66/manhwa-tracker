@@ -14,9 +14,17 @@
 <body>
   <header>
     <h1><button type="button" id="title"><span>Library</span><i aria-hidden="true"><b></b><b></b></i></button></h1>
-    <button id="check" hidden>Check now</button>
-    <button id="key">My list</button>
-    <button id="add" class="solid">Add</button>
+    <button type="button" id="add" class="round" aria-label="Add a title"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></button>
+    <div id="settings">
+      <button type="button" id="gear" class="round" aria-label="Settings" aria-haspopup="true" aria-expanded="false"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg></button>
+      <div id="menu" hidden>
+        <button type="button" id="key">Open my list</button>
+        <button type="button" id="check" hidden>Check now</button>
+        <button type="button" id="import" hidden>Import a list</button>
+        <button type="button" id="lock" hidden>Sign out on this device</button>
+        <p>Data from <a href="https://www.mangaupdates.com" target="_blank" rel="noopener">MangaUpdates</a> and <a href="https://mangadex.org" target="_blank" rel="noopener">MangaDex</a></p>
+      </div>
+    </div>
   </header>
   <p id="note" role="status"></p>
 
@@ -24,10 +32,6 @@
   <input id="search" type="search" placeholder="Search your titles" aria-label="Search your titles">
   <main id="list"></main>
   <main id="week" hidden></main>
-  <footer>Chapter data and covers from <a href="https://www.mangaupdates.com">MangaUpdates</a> and <a href="https://mangadex.org">MangaDex</a>.
-    <button id="import" class="link" hidden>Import a list</button>
-    <button id="lock" class="link" hidden>Sign out on this device</button>
-  </footer>
 
   <dialog id="gate">
     <form>
