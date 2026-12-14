@@ -25,9 +25,9 @@ test('a completed series you have caught up on is finished', () => {
 test('schedule groups last week’s releases by weekday, starting today', () => {
   const at = (title, date) => ({ title, read: 1, info: { muId: '1', latest: 5, date } });
   // 2026-12-12 is a Saturday
-  const week = schedule([at('today', '2026-12-12'), at('mon', '2026-12-07'), at('sun', '2026-12-06'), at('old', '2026-12-05')], '2026-12-12');
+  const week = schedule([at('today', '2026-12-12'), at('mon', '2026-12-07'), at('sun', '2026-12-06'), at('week', '2026-12-05'), at('old', '2026-12-04')], '2026-12-12');
   assert.deepEqual(week.map(d => d.day), [6, 0, 1, 2, 3, 4, 5]);
-  assert.deepEqual(week.map(d => d.entries.map(e => e.item.title).join()), ['today', 'sun', 'mon', '', '', '', '']);
+  assert.deepEqual(week.map(d => d.entries.map(e => e.item.title).join()), ['today,week', 'sun', 'mon', '', '', '', '']);
 });
 
 test('series link becomes numeric id', () => {

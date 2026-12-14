@@ -32,7 +32,7 @@
     };
   }
 
-  // Series with a chapter in the last 7 days are expected again on the same weekday.
+  // Series with a chapter up to 7 days old are expected again on the same weekday.
   // Returns seven days starting today: [{ day: 0-6 (Sunday is 0), entries: [{ item, v }] }].
   function schedule(items, today) {
     var now = Date.parse(today + 'T00:00:00Z');
@@ -42,7 +42,7 @@
       var v = view(item, today);
       if (!v.date || v.state !== 'ongoing') return;
       var released = Date.parse(v.date + 'T00:00:00Z');
-      if ((now - released) / 86400000 >= 7) return;
+      if ((now - released) / 86400000 > 7) return; // exactly a week ago: due today
       week[(new Date(released).getUTCDay() - first + 7) % 7].entries.push({ item: item, v: v });
     });
     week.forEach(function (d) {
