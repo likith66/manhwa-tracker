@@ -61,5 +61,14 @@ class RunState(unittest.TestCase):
         self.assertIn("ongoing", fetch.run_state("100 Chapters (Complete)\nS2: 20 Chapters (Ongoing)"))
 
 
+class CarriedOn(unittest.TestCase):
+    def test_old_extras_do_not_reopen_a_finished_series(self):
+        self.assertFalse(fetch.carried_on(269, 268, "2024-12-01"))
+
+    def test_new_or_many_extra_chapters_do(self):
+        self.assertTrue(fetch.carried_on(269, 268, fetch.dt.date.today().isoformat()))
+        self.assertTrue(fetch.carried_on(300, 268, "2024-12-01"))
+
+
 if __name__ == "__main__":
     unittest.main()

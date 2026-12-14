@@ -93,6 +93,14 @@ def run_state(status):
     return status.lower()
 
 
+def carried_on(latest, stated, date):
+    """Has a finished series really continued? Creator's notes and extras go a little past the total."""
+    if not stated or not latest or latest <= stated:
+        return False
+    recent = bool(date) and date >= (dt.date.today() - dt.timedelta(days=62)).isoformat()
+    return recent or latest - stated > 10
+
+
 def mu_search(entry):
     """Return (best_id_or_None, candidates)."""
     names = [n for n in (entry.get("alt"), entry["title"]) if n]
@@ -192,7 +200,7 @@ def lookup(entry, previous):
         "latest": latest,
         "date": date,
         "completed": "complete" in state and "ongoing" not in state
-                     and not (stated and latest and latest > stated),  # a sequel season carried on
+                     and not carried_on(latest, stated, date),  # a sequel season
         "onHiatus": "hiatus" in state,
         "status": status,
         "cover": image.get("original") or image.get("thumb"),  # MangaDex forbids linking to its covers
