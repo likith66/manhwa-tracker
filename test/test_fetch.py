@@ -50,5 +50,16 @@ class Helpers(unittest.TestCase):
         json.dumps(got)
 
 
+class RunState(unittest.TestCase):
+    def test_print_volumes_do_not_keep_a_finished_series_open(self):
+        state = fetch.run_state("**Digital** 222 Chapters (Complete)\n\n**S3:** 28 Chapters (183~210)\n\n**Print** 10 Volumes (Ongoing)")
+        self.assertIn("complete", state)
+        self.assertNotIn("ongoing", state)
+
+    def test_volume_only_status_is_kept(self):
+        self.assertIn("complete", fetch.run_state("12 Volumes (Complete)"))
+        self.assertIn("ongoing", fetch.run_state("100 Chapters (Complete)\nS2: 20 Chapters (Ongoing)"))
+
+
 if __name__ == "__main__":
     unittest.main()

@@ -86,6 +86,13 @@ def status_count(status):
     return int(found.group(1)) if found else None
 
 
+def run_state(status):
+    """The part of the status that is about chapters; printed volumes can still be coming out."""
+    if status_count(status):
+        status = re.sub(r"\d+\s+Volumes?[^()\n]*\([^)]*\)", "", status, flags=re.I)
+    return status.lower()
+
+
 def mu_search(entry):
     """Return (best_id_or_None, candidates)."""
     names = [n for n in (entry.get("alt"), entry["title"]) if n]
@@ -172,6 +179,7 @@ def lookup(entry, previous):
     image = (series.get("image") or {}).get("url") or {}
     status = series.get("status") or ""
     stated = status_count(status)
+    state = run_state(status)
     if stated and (latest is None or stated > latest):  # official releases often go unlogged
         latest, date = stated, None
     if latest is None:
@@ -183,9 +191,9 @@ def lookup(entry, previous):
         "type": series.get("type"),
         "latest": latest,
         "date": date,
-        "completed": bool(re.search(r"complete", status, re.I)) and not re.search(r"ongoing", status, re.I)
+        "completed": "complete" in state and "ongoing" not in state
                      and not (stated and latest and latest > stated),  # a sequel season carried on
-        "onHiatus": bool(re.search(r"hiatus", status, re.I)),
+        "onHiatus": "hiatus" in state,
         "status": status,
         "cover": image.get("original") or image.get("thumb"),  # MangaDex forbids linking to its covers
         "url": series.get("url"),
