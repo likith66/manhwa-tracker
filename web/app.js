@@ -423,7 +423,8 @@
     // A saved series is renamed under "Fix"; a new one asks for its title first.
     var titleField = form.querySelector('.titleField');
     if (item) $('#rename').appendChild(titleField); else $('#art').after(titleField);
-    $('#fix').open = false;
+    $('#fix').hidden = true;
+    $('#edit').setAttribute('aria-expanded', 'false');
     f.match.textContent = '';
     f.match.appendChild(new Option(info.name ? 'Keep: ' + info.name : 'Automatic', ''));
     (info.candidates || []).forEach(function (c) {
@@ -492,6 +493,12 @@
       if (e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom) d.close('cancel');
     });
   });
+  $('#edit').onclick = function () {
+    var box = $('#fix');
+    box.hidden = !box.hidden;
+    this.setAttribute('aria-expanded', String(!box.hidden));
+    if (!box.hidden) box.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+  };
   $('#close').onclick = function () { $('#editor').close('cancel'); };
 
   $('#remove').onclick = function () {

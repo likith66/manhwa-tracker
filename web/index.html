@@ -74,17 +74,19 @@
       </label>
       <button type="button" id="quick" class="wide solid"></button>
       <button type="button" id="all" class="wide"></button>
-      <details id="fix">
-        <summary>Fix wrong match or numbers</summary>
+      <div id="fix" hidden>
         <span id="rename"></span>
         <label>Matched series <select name="match"></select></label>
-        <label>Or paste a MangaUpdates series link <input name="link" type="url" placeholder="https://www.mangaupdates.com/series/…"></label>
-        <label>Latest chapter, set by you <input name="latest" type="number" min="0" step="any"></label>
-        <label>Released on, set by you <input name="date" type="date"></label>
-      </details>
+        <label>MangaUpdates link <input name="link" type="url" placeholder="https://www.mangaupdates.com/series/…"></label>
+        <div class="pair">
+          <label>Latest chapter <input name="latest" type="number" min="0" step="any" placeholder="Automatic"></label>
+          <label>Released on <input name="date" type="date"></label>
+        </div>
+      </div>
       <p id="links"></p>
       <div class="actions">
-        <button type="button" id="remove" class="danger">Delete</button>
+        <button type="button" id="remove" class="round danger" aria-label="Delete"><svg viewBox="0 0 24 24"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"/></svg></button>
+        <button type="button" id="edit" class="round" aria-label="Fix match or numbers" aria-expanded="false"><svg viewBox="0 0 24 24"><path d="M4 20l4-1 11-11-3-3L5 16l-1 4zM14 7l3 3"/></svg></button>
         <button value="save" class="solid">Save</button>
       </div>
     </form>

@@ -125,7 +125,15 @@ dialog::backdrop { background: #0b0916b3; }
 #art .head { display: flex; flex-direction: column; gap: 8px; align-items: flex-start; min-width: 0; }
 #state { display: flex; gap: 6px; flex-wrap: wrap; }
 #state:empty { display: none; }
-#editor details { margin: 18px 0 4px; padding-top: 14px; border-top: 1px solid var(--line); }
+#fix { margin: 4px 0 6px; padding: 16px 14px 2px; border-radius: 18px; background: var(--bg); }
+#fix input, #fix select { background: var(--panel); }
+#fix label { margin-bottom: 12px; }
+#fix .pair { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+#fix .pair input { min-width: 0; }
+#editor .actions .round { flex: 0 0 42px; width: 42px; height: 42px; padding: 0; display: grid; place-items: center; border-radius: 50%; background: var(--line); color: var(--ink); }
+#editor .actions .danger { margin-right: 0; color: var(--hot); }
+#editor #edit[aria-expanded="true"] { background: var(--ink); color: var(--bg); }
+#editor .actions .solid { margin-left: auto; padding: 11px 26px; }
 #editor .wide { margin-bottom: 10px; }
 #editor .stepper { margin-bottom: 16px; }
 #editor label { margin-bottom: 14px; }
