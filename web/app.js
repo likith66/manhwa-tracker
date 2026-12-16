@@ -510,21 +510,45 @@
   }
   $('#remove').onclick = function () { if (editing) asking(true); };
   $('#keep').onclick = function () { asking(false); };
+  // The sheet is only told after the Undo window, so Undo never has to rebuild a row.
+  var pending = null;
+  function flushDelete() {
+    if (!pending) return;
+    clearTimeout(pending.timer);
+    var id = pending.item.id;
+    pending = null;
+    send('delete', { id: id });
+  }
+  // Leaving the page counts as "yes, delete".
+  function leaving() {
+    if (!pending || demo || !navigator.sendBeacon) return;
+    clearTimeout(pending.timer);
+    navigator.sendBeacon(API, JSON.stringify({ key: store('key'), action: 'delete', id: pending.item.id }));
+    pending = null;
+  }
+  window.addEventListener('pagehide', leaving);
+  document.addEventListener('visibilitychange', function () { if (document.visibilityState === 'hidden') leaving(); });
+
   $('#sure').onclick = function () {
     var gone = editing, at = items.indexOf(gone);
     if (!gone) return;
+    flushDelete(); // a delete still waiting is final once another begins
     $('#editor').close('cancel');
     items = items.filter(function (i) { return i !== gone; });
-    send('delete', { id: gone.id });
+    cache();
+    render();
+    pending = { item: gone, timer: setTimeout(flushDelete, 7000) };
     var toast = $('#toast');
     toast.querySelector('span').textContent = gone.title + ' deleted';
     toast.querySelector('button').hidden = false;
     toast.querySelector('button').onclick = function () {
+      if (!pending || pending.item !== gone) return;
+      clearTimeout(pending.timer);
+      pending = null;
       toast.hidden = true;
       items.splice(Math.min(at, items.length), 0, gone);
-      send('save', { item: gone });
-      // The sheet row comes back empty, so hand the fetched cover and chapters back too.
-      if (gone.info) send('store', { results: [{ id: gone.id, title: gone.title, muId: String(gone.muId || ''), info: gone.info, checkedAt: gone.checkedAt || '' }] });
+      cache();
+      render();
     };
     toast.hidden = false;
     clearTimeout(toastTimer);
