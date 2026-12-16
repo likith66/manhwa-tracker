@@ -423,6 +423,7 @@
     // A saved series is renamed under "Fix"; a new one asks for its title first.
     var titleField = form.querySelector('.titleField');
     if (item) $('#rename').appendChild(titleField); else $('#art').after(titleField);
+    asking(false);
     $('#fix').hidden = true;
     $('#edit').setAttribute('aria-expanded', 'false');
     f.match.textContent = '';
@@ -502,11 +503,32 @@
   $('#importClose').onclick = function () { $('#importer').close('cancel'); };
   $('#close').onclick = function () { $('#editor').close('cancel'); };
 
-  $('#remove').onclick = function () {
-    if (!editing || !confirm('Delete “' + editing.title + '”?')) return;
+  // Delete asks once inside the popup, then offers Undo.
+  function asking(on) {
+    $('#editor .actions').classList.toggle('sure', on);
+    $('#keep').hidden = $('#sure').hidden = !on;
+  }
+  $('#remove').onclick = function () { if (editing) asking(true); };
+  $('#keep').onclick = function () { asking(false); };
+  $('#sure').onclick = function () {
+    var gone = editing, at = items.indexOf(gone);
+    if (!gone) return;
     $('#editor').close('cancel');
-    items = items.filter(function (i) { return i !== editing; });
-    send('delete', { id: editing.id });
+    items = items.filter(function (i) { return i !== gone; });
+    send('delete', { id: gone.id });
+    var toast = $('#toast');
+    toast.querySelector('span').textContent = gone.title + ' deleted';
+    toast.querySelector('button').hidden = false;
+    toast.querySelector('button').onclick = function () {
+      toast.hidden = true;
+      delete gone.checkedAt; // the sheet gets it back without fetched data, so look it up again
+      items.splice(Math.min(at, items.length), 0, gone);
+      var saved = send('save', { item: gone });
+      if (saved) saved.then(function () { check(false); });
+    };
+    toast.hidden = false;
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(function () { toast.hidden = true; }, 7000);
   };
 
   $('#import').onclick = function () {

@@ -133,6 +133,10 @@ dialog::backdrop { background: #0b0916b3; }
 #editor .actions .round { flex: 0 0 42px; width: 42px; height: 42px; padding: 0; display: grid; place-items: center; border-radius: 50%; background: var(--line); color: var(--ink); }
 #editor .actions .danger { margin-right: 0; color: var(--hot); }
 #editor #edit[aria-expanded="true"] { background: var(--ink); color: var(--bg); }
+#editor .actions.sure > :not(#keep):not(#sure) { display: none; }
+#editor .actions.sure #keep { margin-right: auto; }
+#editor .actions #sure { margin-left: auto; padding: 11px 26px; border-radius: 99px; background: var(--hot); color: #fff; font-weight: 700; }
+#editor .actions #keep { padding: 11px 22px; border-radius: 99px; background: var(--line); font-weight: 600; }
 #editor .actions .solid { margin-left: auto; padding: 11px 26px; }
 #editor .wide { margin-bottom: 10px; }
 #editor .stepper { margin-bottom: 16px; }
