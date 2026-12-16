@@ -521,10 +521,10 @@
     toast.querySelector('button').hidden = false;
     toast.querySelector('button').onclick = function () {
       toast.hidden = true;
-      delete gone.checkedAt; // the sheet gets it back without fetched data, so look it up again
       items.splice(Math.min(at, items.length), 0, gone);
-      var saved = send('save', { item: gone });
-      if (saved) saved.then(function () { check(false); });
+      send('save', { item: gone });
+      // The sheet row comes back empty, so hand the fetched cover and chapters back too.
+      if (gone.info) send('store', { results: [{ id: gone.id, title: gone.title, muId: String(gone.muId || ''), info: gone.info, checkedAt: gone.checkedAt || '' }] });
     };
     toast.hidden = false;
     clearTimeout(toastTimer);
