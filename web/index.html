@@ -94,12 +94,11 @@
 
   <dialog id="importer">
     <form method="dialog">
-      <h2>Import your list</h2>
-      <p>One title per line, like <b>Nano machine - 342</b>. Titles already in your sheet are left alone.</p>
-      <textarea name="text" rows="10" aria-label="Your list"></textarea>
-      <label>Or choose a file <input name="file" type="file" accept=".txt,.json,text/plain,application/json"></label>
+      <button type="button" id="importClose" class="round x" aria-label="Close">×</button>
+      <h2>Import a list</h2>
+      <textarea name="text" rows="9" aria-label="Your list, one title per line" placeholder="Nano machine - 342&#10;Omniscient Reader - 266"></textarea>
       <div class="actions">
-        <button value="cancel">Cancel</button>
+        <label class="round" aria-label="Choose a file" title="Choose a file"><svg viewBox="0 0 24 24"><path d="M12 16V4M7 9l5-5 5 5M5 20h14"/></svg><input name="file" type="file" accept=".txt,.json,text/plain,application/json"></label>
         <button value="import" class="solid">Import</button>
       </div>
     </form>

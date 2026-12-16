@@ -499,6 +499,7 @@
     this.setAttribute('aria-expanded', String(!box.hidden));
     if (!box.hidden) box.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
   };
+  $('#importClose').onclick = function () { $('#importer').close('cancel'); };
   $('#close').onclick = function () { $('#editor').close('cancel'); };
 
   $('#remove').onclick = function () {

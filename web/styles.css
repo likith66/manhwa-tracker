@@ -141,7 +141,15 @@ dialog::backdrop { background: #0b0916b3; }
 #editor .actions { margin-top: 18px; }
 #art img { width: 96px; aspect-ratio: 2 / 3; object-fit: cover; border-radius: 4px 14px 4px 14px; }
 #art h2 { margin: 0; overflow-wrap: anywhere; font-size: 1.4rem; line-height: 1.15; }
-#importer h2 { padding-top: 16px; }
+#importer form { position: relative; }
+#importer h2 { margin: 0; padding: 22px 44px 14px 0; font-size: 1.4rem; }
+#importer textarea { margin: 0; min-height: 220px; resize: none; line-height: 1.5; border-radius: 14px; padding: 12px 14px; }
+#importer textarea::placeholder { color: var(--soft); opacity: .6; }
+#importer .actions { margin-top: 16px; align-items: center; }
+#importer .actions label.round { position: relative; flex: 0 0 42px; width: 42px; height: 42px; margin: 0; padding: 0; display: grid; place-items: center; border-radius: 50%; background: var(--line); color: var(--ink); cursor: pointer; }
+#importer .actions label.round input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; padding: 0; opacity: 0; cursor: pointer; }
+#importer .actions .solid { margin-left: auto; padding: 11px 26px; }
+.x { position: absolute; top: 12px; right: 0; z-index: 1; width: 34px; height: 34px; border-radius: 50%; background: var(--line); color: var(--ink); font-size: 1.4rem; line-height: 1; }
 dialog label { display: block; margin-bottom: 10px; color: var(--soft); font-size: .85rem; }
 dialog input, dialog select, textarea { display: block; width: 100%; margin-top: 4px; padding: 9px 12px; color: var(--ink); background: var(--bg); border: 1px solid var(--line); border-radius: 10px; font-size: 16px; }
 .stepper { display: flex; gap: 8px; align-items: stretch; margin-top: 4px; }
