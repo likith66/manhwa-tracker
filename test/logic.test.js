@@ -16,6 +16,14 @@ test('view merges progress, fetched data and overrides', () => {
   assert.equal(view({ read: 1, muId: '2', info }, '2026-12-12').latest, null);
 });
 
+test('recent release beats a hiatus note; dateless series use any release date', () => {
+  const base = { muId: '1', latest: 5 };
+  assert.equal(view({ read: 1, info: { ...base, date: '2026-12-16', onHiatus: true } }, '2026-12-17').state, 'ongoing');
+  assert.equal(view({ read: 1, info: { ...base, date: null, activity: '2026-03-01' } }, '2026-12-17').state, 'hiatus');
+  assert.equal(view({ read: 1, info: { ...base, date: null, activity: '2026-12-10' } }, '2026-12-17').state, 'ongoing');
+  assert.equal(view({ read: 1, info: { ...base, date: null, onHiatus: true } }, '2026-12-17').state, 'hiatus');
+});
+
 test('a completed series you have caught up on is finished', () => {
   const info = { muId: '1', latest: 100, completed: true };
   assert.equal(view({ read: 100, info }, '2026-12-12').finished, true);

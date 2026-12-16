@@ -22,7 +22,11 @@
     var fetched = num(info.latest);
     if (latest === null || (fetched !== null && fetched > latest)) { latest = fetched; date = info.date || null; }
     var unread = latest === null ? 0 : Math.max(0, Math.floor(latest - item.read));
-    var state = info.completed ? 'completed' : (info.onHiatus || isStale(date, today)) ? 'hiatus' : 'ongoing';
+    // The newest release of any kind counts when the latest chapter itself has no date.
+    var seen = date || info.activity || null;
+    // A recent release beats a stale "hiatus" note on the source.
+    var recent = !!seen && !isStale(seen, today);
+    var state = info.completed ? 'completed' : ((info.onHiatus && !recent) || (seen && !recent)) ? 'hiatus' : 'ongoing';
     return {
       latest: latest, date: date, unread: unread, state: state,
       finished: state === 'completed' && latest !== null && item.read >= Math.floor(latest), // nothing left, ever

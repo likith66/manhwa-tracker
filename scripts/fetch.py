@@ -184,6 +184,8 @@ def lookup(entry, previous):
         print(f"MangaDex skipped: {error}")
 
     latest, date = highest(mu_rows + md_rows)
+    seen = [d for _, d in mu_rows + md_rows if d]  # any release at all, even extras and unnumbered ones
+    activity = max(seen) if seen else None
     image = (series.get("image") or {}).get("url") or {}
     status = series.get("status") or ""
     stated = status_count(status)
@@ -199,6 +201,7 @@ def lookup(entry, previous):
         "type": series.get("type"),
         "latest": latest,
         "date": date,
+        "activity": activity,
         "completed": "complete" in state and "ongoing" not in state
                      and not carried_on(latest, stated, date),  # a sequel season
         "onHiatus": "hiatus" in state,
