@@ -119,9 +119,20 @@ a { color: var(--read); }
 
 dialog { width: min(460px, 100%); max-width: 100%; max-height: 92dvh; margin: auto auto 0; padding: 0 16px 16px; border: 0; border-radius: 22px 22px 0 0; background: var(--panel); color: var(--ink); }
 dialog::backdrop { background: #0b0916b3; }
-#art { display: flex; gap: 14px; align-items: flex-end; padding: 18px 0 14px; }
+#editor form { position: relative; }
+#close { position: absolute; top: 12px; right: 0; z-index: 1; width: 34px; height: 34px; border-radius: 50%; background: var(--line); color: var(--ink); font-size: 1.4rem; line-height: 1; }
+#art { display: flex; gap: 16px; align-items: flex-end; padding: 22px 40px 18px 0; }
+#art .head { display: flex; flex-direction: column; gap: 8px; align-items: flex-start; min-width: 0; }
+#state { display: flex; gap: 6px; flex-wrap: wrap; }
+#state:empty { display: none; }
+#editor details { margin: 18px 0 4px; padding-top: 14px; border-top: 1px solid var(--line); }
+#editor .wide { margin-bottom: 10px; }
+#editor .stepper { margin-bottom: 16px; }
+#editor label { margin-bottom: 14px; }
+#links { margin: 14px 0 0; }
+#editor .actions { margin-top: 18px; }
 #art img { width: 96px; aspect-ratio: 2 / 3; object-fit: cover; border-radius: 4px 14px 4px 14px; }
-#art h2 { margin: 0; font-size: 1.4rem; line-height: 1.15; }
+#art h2 { margin: 0; overflow-wrap: anywhere; font-size: 1.4rem; line-height: 1.15; }
 #importer h2 { padding-top: 16px; }
 dialog label { display: block; margin-bottom: 10px; color: var(--soft); font-size: .85rem; }
 dialog input, dialog select, textarea { display: block; width: 100%; margin-top: 4px; padding: 9px 12px; color: var(--ink); background: var(--bg); border: 1px solid var(--line); border-radius: 10px; font-size: 16px; }

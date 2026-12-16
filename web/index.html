@@ -62,7 +62,8 @@
 
   <dialog id="editor">
     <form method="dialog">
-      <div id="art"><img alt="" referrerpolicy="no-referrer"><h2 tabindex="-1" autofocus></h2></div>
+      <button type="button" id="close" class="round" aria-label="Close">×</button>
+      <div id="art"><img alt="" referrerpolicy="no-referrer"><div class="head"><h2 tabindex="-1" autofocus></h2><span id="state"></span></div></div>
       <label class="titleField">Title <input name="title" required></label>
       <label>Last chapter read
         <span class="stepper">
@@ -73,8 +74,9 @@
       </label>
       <button type="button" id="quick" class="wide solid"></button>
       <button type="button" id="all" class="wide"></button>
-      <details>
+      <details id="fix">
         <summary>Fix wrong match or numbers</summary>
+        <span id="rename"></span>
         <label>Matched series <select name="match"></select></label>
         <label>Or paste a MangaUpdates series link <input name="link" type="url" placeholder="https://www.mangaupdates.com/series/…"></label>
         <label>Latest chapter, set by you <input name="latest" type="number" min="0" step="any"></label>
@@ -83,7 +85,6 @@
       <p id="links"></p>
       <div class="actions">
         <button type="button" id="remove" class="danger">Delete</button>
-        <button value="cancel" formnovalidate>Cancel</button>
         <button value="save" class="solid">Save</button>
       </div>
     </form>

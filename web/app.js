@@ -411,6 +411,19 @@
     img.hidden = !v.cover;
     if (v.cover) img.src = v.cover; else img.removeAttribute('src');
     $('#remove').hidden = !item;
+    // Chips under the title: how far along, and the state.
+    var chips = $('#state');
+    chips.textContent = '';
+    if (item) {
+      chips.appendChild(el('span', 'chip', 'Ch ' + item.read + ' / ' + (v.latest === null ? '?' : v.latest)));
+      if (v.unread) chips.appendChild(el('span', 'chip hot', v.unread + ' new'));
+      var s = status(v);
+      if (s) chips.appendChild(s);
+    }
+    // A saved series is renamed under "Fix"; a new one asks for its title first.
+    var titleField = form.querySelector('.titleField');
+    if (item) $('#rename').appendChild(titleField); else $('#art').after(titleField);
+    $('#fix').open = false;
     f.match.textContent = '';
     f.match.appendChild(new Option(info.name ? 'Keep: ' + info.name : 'Automatic', ''));
     (info.candidates || []).forEach(function (c) {
@@ -471,6 +484,15 @@
     if (relook && saved) saved.then(function () { check(false); });
     if (f.link.value && !linked) note('That link was not a MangaUpdates series page.');
   });
+
+  // Tap outside the sheet, or the ×, to close.
+  Array.prototype.forEach.call(document.querySelectorAll('dialog'), function (d) {
+    d.addEventListener('click', function (e) {
+      var r = d.getBoundingClientRect();
+      if (e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom) d.close('cancel');
+    });
+  });
+  $('#close').onclick = function () { $('#editor').close('cancel'); };
 
   $('#remove').onclick = function () {
     if (!editing || !confirm('Delete “' + editing.title + '”?')) return;
