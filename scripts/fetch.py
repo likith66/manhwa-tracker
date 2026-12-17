@@ -6,6 +6,7 @@ Reads the list from your Google Sheet and writes the results back to it. Standar
 Logs never include titles, because the logs of a public repository are public.
 """
 import datetime as dt
+import html
 import difflib
 import json
 import os
@@ -84,6 +85,38 @@ def status_count(status):
     """The chapter total MangaUpdates states, e.g. '250 Chapters (Ongoing)'."""
     found = re.search(r"(\d+)\s+Chapters", status, re.I)
     return int(found.group(1)) if found else None
+
+
+def clean_text(text, limit=900):
+    """A readable synopsis: no markup, no source credit, cut at a sentence."""
+    text = html.unescape(re.sub(r"<br\s*/?>", "\n", text or "", flags=re.I))
+    text = re.sub(r"<[^>]+>|\[/?[a-z]+\]", "", text)
+    text = re.sub(r"\n?\s*\(?(?:source|translated)[^\n]*$", "", text.strip(), flags=re.I)
+    text = re.sub(r"\n{3,}", "\n\n", text).strip()
+    if len(text) <= limit:
+        return text
+    cut = text[:limit]
+    stop = max(cut.rfind(". "), cut.rfind("! "), cut.rfind("? "))
+    return (cut[: stop + 1] if stop > limit // 2 else cut.rsplit(" ", 1)[0] + "…")
+
+
+def about(series):
+    """What helps decide whether to start a series."""
+    cats = sorted(series.get("categories") or [], key=lambda c: -(c.get("votes") or 0))
+    people = []
+    for a in series.get("authors") or []:
+        if a.get("name") and a["name"] not in people:
+            people.append(a["name"])
+    rating = series.get("bayesian_rating")
+    return {
+        "description": clean_text(series.get("description")),
+        "genres": [g["genre"] for g in series.get("genres") or [] if g.get("genre")],
+        "tags": [c["category"] for c in cats if c.get("category")][:8],
+        "rating": round(float(rating), 1) if rating else None,
+        "votes": series.get("rating_votes") or None,
+        "year": series.get("year") or None,
+        "authors": people[:3],
+    }
 
 
 def run_state(status):
@@ -206,6 +239,7 @@ def lookup(entry, previous):
                      and not carried_on(latest, stated, date),  # a sequel season
         "onHiatus": "hiatus" in state,
         "status": status,
+        **about(series),
         "cover": image.get("original") or image.get("thumb"),  # MangaDex forbids linking to its covers
         "url": series.get("url"),
         "mdUrl": md_url,
@@ -229,16 +263,10 @@ def is_due(item, now):
     return now - dt.datetime.fromisoformat(checked.replace("Z", "+00:00")) > STALE
 
 
-def main():
-    if not os.environ.get("APP_KEY"):
-        raise SystemExit("Add the APP_KEY repository secret: Settings -> Secrets and variables -> Actions")
-    reply = sheet("list")
-    if reply.get("version") != 3:
-        raise SystemExit("Update Code.gs in Apps Script and deploy a new version")
-    now = dt.datetime.now(dt.timezone.utc)
-    force = os.environ.get("FORCE") == "true"
-    due = [i for i in reply["items"] if force or is_due(i, now)]
-    print(f"{len(due)} of {len(reply['items'])} titles to check", flush=True)
+def check_all(label, items, force, now, save_action):
+    """Look up what is due in one list and post it back in batches."""
+    due = [i for i in items if force or is_due(i, now)]
+    print(f"{len(due)} of {len(items)} {label} to check", flush=True)
     results, failed = [], 0
     for number, item in enumerate(due, 1):
         previous = item.get("info") or {}
@@ -246,15 +274,30 @@ def main():
             info = lookup(item, previous)
         except Exception as error:
             failed += 1
-            print(f"Title {number} failed: {error}", flush=True)
+            print(f"{label.capitalize()} {number} failed: {error}", flush=True)
             info = {**previous, "error": str(error)}
         results.append({"id": item["id"], "title": item["title"], "muId": str(item.get("muId") or ""), "info": info,
                         "checkedAt": dt.datetime.now(dt.timezone.utc).isoformat(timespec="seconds")})
         if len(results) == BATCH or number == len(due):  # the page fills in as batches arrive
-            sheet("store", results=results)
-            print(f"Saved {number} of {len(due)}", flush=True)
+            sheet(save_action, results=results)
+            print(f"Saved {number} of {len(due)} {label}", flush=True)
             results = []
-    if due and failed == len(due):
+    return len(due), failed
+
+
+def main():
+    if not os.environ.get("APP_KEY"):
+        raise SystemExit("Add the APP_KEY repository secret: Settings -> Secrets and variables -> Actions")
+    reply = sheet("list")
+    if (reply.get("version") or 0) < 3:
+        raise SystemExit("Update Code.gs in Apps Script and deploy a new version")
+    now = dt.datetime.now(dt.timezone.utc)
+    force = os.environ.get("FORCE") == "true"
+    due, failed = check_all("titles", reply["items"], force, now, "store")
+    if reply.get("wishlist") is not None:  # needs Code.gs version 4
+        more, bad = check_all("wishlist titles", reply["wishlist"], force, now, "wstore")
+        due, failed = due + more, failed + bad
+    if due and failed == due:
         raise SystemExit("Every lookup failed")
 
 

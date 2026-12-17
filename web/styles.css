@@ -15,8 +15,8 @@ h1 { flex: 1; margin: 0; font-size: 1.8rem; font-weight: 800; letter-spacing: -0
 header #title { background: none; border-radius: 6px; padding: 0 24px 0 0; font-size: inherit; display: inline-flex; flex-direction: column; align-items: flex-start; gap: 3px; font-weight: 800; line-height: 1.15; touch-action: none; user-select: none; -webkit-user-select: none; }
 #title i { display: flex; gap: 4px; }
 #title i b { width: 6px; height: 6px; border-radius: 9px; background: #55555e; transition: width .2s ease, background .2s ease; }
-#title i b:first-child, [data-page="schedule"] #title i b:last-child { width: 18px; background: var(--hot); }
-[data-page="schedule"] #title i b:first-child { width: 6px; background: #55555e; }
+#title i b:first-child, [data-page="schedule"] #title i b:nth-child(2), [data-page="wishlist"] #title i b:last-child { width: 18px; background: var(--hot); }
+[data-page="schedule"] #title i b:first-child, [data-page="wishlist"] #title i b:first-child { width: 6px; background: #55555e; }
 h2 { font-size: 1.15rem; margin: 0 0 10px; }
 .actions button, .wide { background: var(--line); border-radius: 99px; padding: 7px 14px; font-weight: 600; font-size: .9rem; }
 button.solid { background: var(--ink); color: var(--bg); }
@@ -186,3 +186,37 @@ summary { cursor: pointer; margin-bottom: 10px; }
 progress { width: 100%; height: 10px; margin-bottom: 12px; accent-color: var(--hot); }
 .nothing { padding: 20px 0; text-align: center; color: var(--soft); font-weight: 600; }
 @media (min-width: 600px) { dialog { margin: auto; border-radius: 22px; } }
+
+/* wishlist */
+.wish { display: flex; gap: 14px; width: 100%; padding: 14px 0; border-bottom: 1px solid var(--line); text-align: left; }
+.wish .cover { flex: 0 0 84px; border-radius: 4px 12px 4px 12px; }
+.wish .text { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 7px; }
+.wish strong { font-size: 1.05rem; line-height: 1.2; overflow-wrap: anywhere; }
+.wish .blurb { margin: 0; color: var(--soft); font-size: .85rem; line-height: 1.45; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+.tag { padding: 2px 10px; border-radius: 99px; border: 1px solid var(--line); background: var(--bg); color: var(--ink); font-size: .74rem; font-weight: 600; }
+.chip.rate { background: #ffc44d; color: #111; }
+#wishes .nothing { padding-top: 30px; }
+#wish form { position: relative; }
+#wArt { display: flex; gap: 16px; align-items: flex-end; padding: 22px 40px 14px 0; }
+#wArt .head { display: flex; flex-direction: column; gap: 8px; align-items: flex-start; min-width: 0; }
+#wArt img { width: 96px; aspect-ratio: 2 / 3; object-fit: cover; border-radius: 4px 14px 4px 14px; }
+#wArt h2 { margin: 0; overflow-wrap: anywhere; font-size: 1.4rem; line-height: 1.15; }
+#wTags { margin: 4px 0 12px; }
+#wSynopsis { margin: 0 0 12px; max-height: 34dvh; overflow: auto; white-space: pre-line; color: #d6d6dc; font-size: .92rem; line-height: 1.55; }
+#wMeta { margin: 0 0 12px; color: var(--soft); font-size: .82rem; }
+#wMeta:empty, #wSynopsis:empty, #wTags:empty { display: none; }
+#wLinks { display: flex; flex-wrap: wrap; gap: 8px; margin: 4px 0 0; }
+#wLinks a { white-space: nowrap; padding: 7px 16px; border: 1px solid var(--line); border-radius: 99px; background: var(--bg); color: var(--ink); text-decoration: none; font-size: .85rem; font-weight: 600; }
+#wFix { margin: 8px 0 6px; padding: 16px 14px 2px; border-radius: 18px; background: var(--bg); }
+#wFix input, #wFix select { background: var(--panel); }
+#wFix label { margin-bottom: 12px; }
+#wish .actions { margin-top: 18px; align-items: center; }
+#wish .actions .round { flex: 0 0 42px; width: 42px; height: 42px; padding: 0; display: grid; place-items: center; border-radius: 50%; background: var(--line); color: var(--ink); }
+#wish .actions .danger { margin-right: 0; color: var(--hot); }
+#wish #wEdit[aria-expanded="true"] { background: var(--ink); color: var(--bg); }
+#wish .actions .solid { margin-left: auto; padding: 11px 26px; }
+#wish .actions.sure > :not(#wKeep):not(#wSure) { display: none; }
+#wish .actions.sure #wKeep { margin-right: auto; }
+#wish .actions #wSure { margin-left: auto; padding: 11px 26px; border-radius: 99px; background: var(--hot); color: #fff; font-weight: 700; }
+#wish .actions #wKeep { padding: 11px 22px; border-radius: 99px; background: var(--line); font-weight: 600; }
+.tag.dim { color: var(--soft); background: transparent; }

@@ -80,3 +80,28 @@ window.MANHWA_DEMO = [
   }
  }
 ];
+
+window.MANHWA_WISH_DEMO = [
+ {
+  "id": "demo-wish-1",
+  "title": "Return of the Mount Hua Sect",
+  "checkedAt": "2026-01-01T00:00:00+00:00",
+  "info": {
+   "muId": "1", "type": "Manhwa", "year": "2020", "rating": 8.4, "votes": 4210, "latest": 140, "completed": false, "onHiatus": false,
+   "status": "140 Chapters (Ongoing)", "authors": ["Biga", "LICO"],
+   "genres": ["Action", "Adventure", "Martial arts", "Drama"], "tags": ["Regression", "Sect", "Strong lead"],
+   "description": "Once the greatest swordsman of the Mount Hua Sect, he is sent back a hundred years after his death into the body of a young beggar. The sect he loved has fallen far, and he sets out to restore its name."
+  }
+ },
+ {
+  "id": "demo-wish-2",
+  "title": "Lookism",
+  "checkedAt": "2026-01-01T00:00:00+00:00",
+  "info": {
+   "muId": "2", "type": "Manhwa", "year": "2014", "rating": 7.9, "votes": 9800, "latest": 500, "completed": false, "onHiatus": false,
+   "status": "500 Chapters (Ongoing)", "authors": ["Park Tae-joon"],
+   "genres": ["Drama", "School life", "Slice of life"], "tags": ["Bullying", "Body swap"],
+   "description": "Bullied for his looks, a high-schooler wakes up one day in a second, handsome body, and learns how differently the world treats him."
+  }
+ }
+];

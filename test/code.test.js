@@ -4,9 +4,9 @@ const assert = require('node:assert');
 const fs = require('node:fs');
 const vm = require('node:vm');
 
-function load() {
+function makeSheet() {
   const rows = [];
-  const sheet = {
+  return {
     getRange: (r, c, n = 1, m = 1) => ({
       getValue: () => (rows[r - 1] || [])[c - 1] ?? '',
       setNumberFormat() { return this; },
@@ -16,10 +16,14 @@ function load() {
     getLastRow: () => rows.length,
     deleteRow: n => rows.splice(n - 1, 1)
   };
+}
+
+function load() {
+  const sheets = {};
   const calls = [];
   const props = { APP_KEY: 'secret' };
   const ctx = {
-    SpreadsheetApp: { getActiveSpreadsheet: () => ({ getSheetByName: () => sheet }) },
+    SpreadsheetApp: { getActiveSpreadsheet: () => ({ getSheetByName: name => sheets[name] || (sheets[name] = makeSheet()), insertSheet: name => (sheets[name] = makeSheet()) }) },
     LockService: { getScriptLock: () => ({ waitLock() {}, releaseLock() {} }) },
     PropertiesService: { getScriptProperties: () => ({ getProperty: name => props[name] }) },
     ContentService: { MimeType: {}, createTextOutput: text => ({ text, setMimeType() { return this; }, getContent: () => text }) },
@@ -58,4 +62,30 @@ test('refresh starts the GitHub job only when a token is set', () => {
   ctx.props.GH_TOKEN = 't';
   assert.equal(ctx.call({ action: 'refresh', all: true }).started, true);
   assert.deepEqual(ctx.calls[0][1], { ref: 'main', inputs: { all: 'true' } });
+});
+
+test('wishlist lives in its own tab and moves to the library when started', () => {
+  const { call } = load();
+  call({ action: 'wsave', item: { id: 'tog', title: 'Tower of God', muId: '' } });
+  const info = { genres: ['Action'], description: 'A tower.', cover: 'https://img/t.jpg' };
+  call({ action: 'wstore', results: [{ id: 'tog', title: 'Tower of God', muId: '', info, checkedAt: '2026-12-18T00:00:00+00:00' }] });
+  call({ action: 'wsave', item: { id: 'tog', title: 'Tower of God', muId: '' } }); // saving again keeps what was fetched
+  let reply = call({ action: 'list' });
+  assert.equal(reply.version, 4);
+  assert.equal(reply.items.length, 0);
+  assert.equal(reply.wishlist.length, 1);
+  assert.deepEqual(reply.wishlist[0].info.genres, ['Action']);
+  assert.equal(reply.wishlist[0].read, undefined);
+
+  call({ action: 'promote', id: 'tog' });
+  reply = call({ action: 'list' });
+  assert.equal(reply.wishlist.length, 0);
+  assert.equal(reply.items.length, 1);
+  assert.equal(reply.items[0].read, 0);
+  assert.equal(reply.items[0].info.description, 'A tower.');
+  assert.equal(reply.items[0].checkedAt, '2026-12-18T00:00:00+00:00');
+
+  call({ action: 'wsave', item: { id: 'x', title: 'Other' } });
+  call({ action: 'wdelete', id: 'x' });
+  assert.equal(call({ action: 'list' }).wishlist.length, 0);
 });

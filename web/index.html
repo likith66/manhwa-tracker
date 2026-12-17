@@ -13,7 +13,7 @@
 </head>
 <body>
   <header>
-    <h1><button type="button" id="title"><span>Library</span><i aria-hidden="true"><b></b><b></b></i></button></h1>
+    <h1><button type="button" id="title"><span>Library</span><i aria-hidden="true"><b></b><b></b><b></b></i></button></h1>
     <button type="button" id="add" class="round" aria-label="Add a title"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></button>
     <div id="settings">
       <button type="button" id="gear" class="round" aria-label="Settings" aria-haspopup="true" aria-expanded="false"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg></button>
@@ -30,6 +30,7 @@
   <input id="search" type="search" placeholder="Search your titles" aria-label="Search your titles">
   <main id="list"></main>
   <main id="week" hidden></main>
+  <main id="wishes" hidden></main>
 
   <dialog id="gate">
     <form>
@@ -90,6 +91,29 @@
         <button value="save" class="solid">Save</button>
         <button type="button" id="keep" hidden>Keep</button>
         <button type="button" id="sure" class="danger-solid" hidden>Delete</button>
+      </div>
+    </form>
+  </dialog>
+
+  <dialog id="wish">
+    <form method="dialog">
+      <button type="button" id="wishClose" class="round x" aria-label="Close">×</button>
+      <div id="wArt"><img alt="" referrerpolicy="no-referrer"><div class="head"><h2></h2><span id="wChips" class="chips"></span></div></div>
+      <div id="wTags" class="chips"></div>
+      <p id="wSynopsis"></p>
+      <p id="wMeta"></p>
+      <p id="wLinks" class="links"></p>
+      <div id="wFix" hidden>
+        <label class="titleField">Title <input name="title" autocomplete="off"></label>
+        <label>Matched series <select name="match"></select></label>
+        <label>MangaUpdates link <input name="link" type="url" placeholder="https://www.mangaupdates.com/series/…"></label>
+      </div>
+      <div class="actions">
+        <button type="button" id="wRemove" class="round danger" aria-label="Remove from wishlist"><svg viewBox="0 0 24 24"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"/></svg></button>
+        <button type="button" id="wEdit" class="round" aria-label="Fix match or title" aria-expanded="false"><svg viewBox="0 0 24 24"><path d="M4 20l4-1 11-11-3-3L5 16l-1 4zM14 7l3 3"/></svg></button>
+        <button type="button" id="wKeep" hidden>Keep</button>
+        <button type="button" id="wSure" class="danger-solid" hidden>Remove</button>
+        <button type="button" id="wMain" class="solid">Start reading</button>
       </div>
     </form>
   </dialog>

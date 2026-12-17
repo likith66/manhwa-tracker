@@ -70,5 +70,26 @@ class CarriedOn(unittest.TestCase):
         self.assertTrue(fetch.carried_on(300, 268, "2024-12-01"))
 
 
+class About(unittest.TestCase):
+    def test_synopsis_is_cleaned_and_cut(self):
+        text = "A boy wakes up.<br /><br />He <b>fights</b> &amp; wins.<br />(Source: Somewhere)"
+        self.assertEqual(fetch.clean_text(text), "A boy wakes up.\n\nHe fights & wins.")
+        long = "Sentence one. " * 100
+        out = fetch.clean_text(long, limit=100)
+        self.assertTrue(out.endswith("."))
+        self.assertLessEqual(len(out), 100)
+
+    def test_about_collects_what_helps_you_choose(self):
+        series = {"description": "Hi", "genres": [{"genre": "Action"}, {"genre": "Drama"}],
+                  "categories": [{"category": "A", "votes": 1}, {"category": "B", "votes": 9}],
+                  "bayesian_rating": 8.37, "rating_votes": 120, "year": "2020",
+                  "authors": [{"name": "X"}, {"name": "Y"}, {"name": "X"}]}
+        info = fetch.about(series)
+        self.assertEqual(info["genres"], ["Action", "Drama"])
+        self.assertEqual(info["tags"], ["B", "A"])
+        self.assertEqual((info["rating"], info["votes"], info["year"]), (8.4, 120, "2020"))
+        self.assertEqual(info["authors"], ["X", "Y"])
+
+
 if __name__ == "__main__":
     unittest.main()

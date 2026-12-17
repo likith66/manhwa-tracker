@@ -6,8 +6,11 @@
  * Script properties: APP_KEY (your passphrase) and, to start a fetch when you open the page,
  * GH_TOKEN (a GitHub token allowed to run this repository's Actions).
  */
-var VERSION = 3;
+var VERSION = 4;
 var SHEET = 'Library';
+// Titles you want to read later. Fetched details (synopsis, genres...) live in info.
+var WISH_SHEET = 'Wishlist';
+var WISH_COLUMNS = ['id', 'title', 'muId', 'info', 'checkedAt'];
 // latest and date are your manual overrides; info is what was fetched (JSON).
 var COLUMNS = ['id', 'title', 'read', 'alt', 'muId', 'latest', 'date', 'info', 'checkedAt'];
 var WORKFLOW = 'https://api.github.com/repos/likith66/manhwa-tracker/actions/workflows/fetch.yml/dispatches';
@@ -37,8 +40,12 @@ function doPost(e) {
       else if (body.action === 'delete') remove_(sheet, body.id);
       else if (body.action === 'import') import_(sheet, body.items);
       else if (body.action === 'store') store_(sheet, body.results);
+      else if (body.action === 'wsave') wsave_(wish_(), body.item);
+      else if (body.action === 'wdelete') remove_(wish_(), body.id);
+      else if (body.action === 'wstore') store_(wish_(), body.results, WISH_COLUMNS);
+      else if (body.action === 'promote') promote_(sheet, wish_(), body.id);
       else if (body.action !== 'list') return { ok: false, error: 'Unknown action' };
-      return { ok: true, version: VERSION, items: read_(sheet) };
+      return { ok: true, version: VERSION, items: read_(sheet), wishlist: read_(wish_(), WISH_COLUMNS) };
     }));
   } catch (err) {
     return reply_({ ok: false, error: String(err.message || err) });
@@ -71,21 +78,27 @@ function locked_(fn) {
   try { return fn(sheet_()); } finally { lock.releaseLock(); }
 }
 
-function sheet_() {
+function sheet_(name, cols) {
+  name = name || SHEET;
+  cols = cols || COLUMNS;
   var book = SpreadsheetApp.getActiveSpreadsheet();
-  var sheet = book.getSheetByName(SHEET) || book.insertSheet(SHEET);
-  if (String(sheet.getRange(1, COLUMNS.length).getValue()) !== COLUMNS[COLUMNS.length - 1]) {
-    sheet.getRange(1, 1, 1, COLUMNS.length).setValues([COLUMNS]);
+  var sheet = book.getSheetByName(name) || book.insertSheet(name);
+  if (String(sheet.getRange(1, cols.length).getValue()) !== cols[cols.length - 1]) {
+    sheet.getRange(1, 1, 1, cols.length).setValues([cols]);
   }
   return sheet;
 }
+function wish_() { return sheet_(WISH_SHEET, WISH_COLUMNS); }
 
-function read_(sheet) {
+function read_(sheet, cols) {
+  cols = cols || COLUMNS;
   return sheet.getDataRange().getValues().slice(1).filter(function (r) { return r[0]; }).map(function (r) {
     var item = {};
-    COLUMNS.forEach(function (c, i) { if (r[i] !== undefined && r[i] !== '') item[c] = String(r[i]); });
-    item.read = Number(item.read || 0);
-    if (item.latest !== undefined) item.latest = Number(item.latest);
+    cols.forEach(function (c, i) { if (r[i] !== undefined && r[i] !== '') item[c] = String(r[i]); });
+    if (cols === COLUMNS) {
+      item.read = Number(item.read || 0);
+      if (item.latest !== undefined) item.latest = Number(item.latest);
+    }
     try { item.info = JSON.parse(item.info); } catch (e) { delete item.info; }
     return item;
   });
@@ -96,14 +109,15 @@ function rowOf_(sheet, id) {
   return ids.indexOf(String(id), 1) + 1; // 0 when missing
 }
 
-function write_(sheet, row, item) {
-  var values = COLUMNS.map(function (c) {
+function write_(sheet, row, item, cols) {
+  cols = cols || COLUMNS;
+  var values = cols.map(function (c) {
     var v = item[c] === undefined || item[c] === null ? '' : item[c];
     v = typeof v === 'object' ? JSON.stringify(v) : String(v);
     return /^[=+]/.test(v) ? "'" + v : v; // never let a title become a formula
   });
   // Plain text keeps long ids and dates exactly as written.
-  sheet.getRange(row, 1, 1, COLUMNS.length).setNumberFormat('@').setValues([values]);
+  sheet.getRange(row, 1, 1, cols.length).setNumberFormat('@').setValues([values]);
 }
 
 // The page edits your fields only; fetched data already in the row is kept.
@@ -117,6 +131,29 @@ function save_(sheet, item) {
   merged.info = old.info;
   merged.checkedAt = sameSeries ? old.checkedAt : ''; // look it up again after a rename or new match
   write_(sheet, row || sheet.getLastRow() + 1, merged);
+}
+
+// Wishlist: title and match only; fetched details already in the row are kept.
+function wsave_(sheet, item) {
+  if (!item || !item.id || !item.title) throw new Error('Item needs an id and a title');
+  var row = rowOf_(sheet, item.id);
+  var old = row ? read_(sheet, WISH_COLUMNS).filter(function (i) { return i.id === String(item.id); })[0] : {};
+  var merged = { id: item.id, title: item.title, muId: item.muId, info: old.info };
+  var same = old.title === merged.title && String(old.muId || '') === String(merged.muId || '');
+  merged.checkedAt = same ? old.checkedAt : '';
+  write_(sheet, row || sheet.getLastRow() + 1, merged, WISH_COLUMNS);
+}
+
+// Starting a title moves it to the Library with nothing read, keeping what was fetched.
+function promote_(library, wish, id) {
+  var row = rowOf_(wish, id);
+  if (!row) return;
+  var item = read_(wish, WISH_COLUMNS).filter(function (i) { return i.id === String(id); })[0];
+  if (!rowOf_(library, id)) {
+    item.read = 0;
+    write_(library, library.getLastRow() + 1, item);
+  }
+  wish.deleteRow(row);
 }
 
 function remove_(sheet, id) {
@@ -138,14 +175,14 @@ function import_(sheet, items) {
 /* ------------------------------ fetched data ------------------------------ */
 
 // Writes only the fetched columns, and skips a title you edited while it was being looked up.
-function store_(sheet, results) {
-  var rows = read_(sheet);
+function store_(sheet, results, cols) {
+  var rows = read_(sheet, cols);
   (results || []).forEach(function (res) {
     var now = rows.filter(function (i) { return i.id === res.id; })[0];
     if (!now || now.title !== res.title || String(now.muId || '') !== String(res.muId || '')) return;
     now.info = res.info;
     now.checkedAt = res.checkedAt;
-    write_(sheet, rowOf_(sheet, res.id), now);
+    write_(sheet, rowOf_(sheet, res.id), now, cols);
   });
 }
 

@@ -2,9 +2,10 @@
   var API = (window.MANHWA_CONFIG || {}).apiUrl;
   var STALE_MS = 6 * 3600000, POLL_MS = 15000, GIVE_UP_MS = 10 * 60000;
   var $ = function (s) { return document.querySelector(s); };
-  var items = [], demo = true, tab = null, editing = null, checking = 0, saving = Promise.resolve();
+  var items = [], wishlist = [], wishReady = true, wishGenre = null, wishing = null, demo = true, tab = null, editing = null, checking = 0, saving = Promise.resolve();
   var quips = null, quipTimer;
   var VIEWS = { wall: '#000000', cards: '#101014', list: '#000000' }, layout = 'wall', page = 'library', dayShown = 0;
+  var PAGES = [['library', 'Library'], ['schedule', 'Schedule'], ['wishlist', 'Wishlist']];
 
   function store(key, value) {
     try {
@@ -44,7 +45,7 @@
       .then(function (r) { return r.json(); })
       .then(function (r) { if (!r.ok) throw new Error(r.error); return r; });
   }
-  function cache() { if (!demo) store('cache', items); }
+  function cache() { if (!demo) { store('cache', items); store('wcache', wishlist); } }
 
   /* ---------- data ---------- */
 
@@ -56,10 +57,12 @@
     $('#key').hidden = !demo;
     if (demo) {
       items = JSON.parse(JSON.stringify(window.MANHWA_DEMO));
+      wishlist = JSON.parse(JSON.stringify(window.MANHWA_WISH_DEMO || []));
       render();
       return;
     }
     items = store('cache') || [];
+    wishlist = store('wcache') || [];
     render();
     busy(false);
     // Only offer "Check now" when the script is able to start a fetch.
@@ -68,16 +71,18 @@
       .catch(function () {});
     if (!items.length) showLoading('Opening your sheet…');
     api('list').then(function (r) {
-      if (r.version !== 3) throw new Error('Update Code.gs in Apps Script and deploy a new version.');
+      if (!(r.version >= 3)) throw new Error('Update Code.gs in Apps Script and deploy a new version.');
       hideLoading();
       items = r.items;
+      wishReady = !!r.wishlist; // the wishlist needs Code.gs version 4
+      if (r.wishlist) wishlist = r.wishlist;
       cache();
       render();
       check(false);
     }).catch(function (e) {
       hideLoading();
       note('Could not open your sheet: ' + e.message);
-      if (e.message === 'Wrong passphrase') { store('key', ''); store('cache', []); start(); openGate(); }
+      if (e.message === 'Wrong passphrase') { store('key', ''); store('cache', []); store('wcache', []); start(); openGate(); }
     });
   }
 
@@ -85,7 +90,7 @@
   function check(everything) {
     if (demo || checking) return;
     var before = {};
-    items.forEach(function (i) {
+    items.concat(wishlist).forEach(function (i) {
       var old = !i.checkedAt || (i.info && i.info.error) || Date.now() - Date.parse(i.checkedAt) > STALE_MS;
       if (everything || old) before[i.id] = i.checkedAt || '';
     });
@@ -98,16 +103,18 @@
       if (checking !== run) return; // signed out or restarted
       api('list').then(function (r) {
         if (checking !== run) return;
-        r.items.forEach(function (fresh) {
-          var item = items.filter(function (i) { return i.id === fresh.id; })[0];
-          if (item && item.title === fresh.title && String(item.muId || '') === String(fresh.muId || '')) {
-            item.info = fresh.info;
-            item.checkedAt = fresh.checkedAt;
-          }
+        [[items, r.items], [wishlist, r.wishlist || []]].forEach(function (pair) {
+          pair[1].forEach(function (fresh) {
+            var item = pair[0].filter(function (i) { return i.id === fresh.id; })[0];
+            if (item && item.title === fresh.title && String(item.muId || '') === String(fresh.muId || '')) {
+              item.info = fresh.info;
+              item.checkedAt = fresh.checkedAt;
+            }
+          });
         });
         cache();
         render();
-        var left = items.filter(function (i) { return i.id in before && (i.checkedAt || '') === before[i.id]; }).length;
+        var left = items.concat(wishlist).filter(function (i) { return i.id in before && (i.checkedAt || '') === before[i.id]; }).length;
         if (!left) {
           return stop(); // anything that failed is tried again next time
         }
@@ -248,9 +255,13 @@
 
   function render() {
     var library = page === 'library';
-    $('#tabs').hidden = $('#search').hidden = $('#list').hidden = $('#views').hidden = !library;
-    $('#week').hidden = library;
-    if (!library) return renderWeek();
+    $('#list').hidden = $('#views').hidden = !library;
+    $('#tabs').hidden = $('#search').hidden = page === 'schedule';
+    $('#week').hidden = page !== 'schedule';
+    $('#wishes').hidden = page !== 'wishlist';
+    $('#search').placeholder = library ? 'Search your titles' : 'Search titles or genres';
+    if (page === 'schedule') return renderWeek();
+    if (page === 'wishlist') return renderWish();
     var all = items.map(function (item) { return { item: item, v: Logic.view(item, today()) }; })
       .sort(function (a, b) {
         return (b.v.date || '').localeCompare(a.v.date || '') || a.item.title.localeCompare(b.item.title);
@@ -282,6 +293,124 @@
       shown.forEach(function (x) { list.appendChild((layout === 'cards' ? card : poster)(x.item, x.v)); });
     }
     if (!shown.length) list.appendChild(sticker(q ? 'Nothing here by that name.' : EMPTY[tab || 'all'], q ? 'search' : tab === 'unread' ? 'updates' : tab || 'all'));
+  }
+
+  /* ---------- wishlist ---------- */
+
+  function wishAbout(item) { return item.info || {}; }
+  function wishChips(info, full) {
+    var chips = el('span', 'chips');
+    if (info.rating) chips.appendChild(el('span', 'chip rate', 'Rated ' + info.rating));
+    if (info.type) chips.appendChild(el('span', 'chip', info.type));
+    if (info.year) chips.appendChild(el('span', 'chip', String(info.year)));
+    if (info.latest) chips.appendChild(el('span', 'chip', info.latest + ' chapters'));
+    if (info.completed) chips.appendChild(el('span', 'pill done', 'Completed'));
+    else if (info.onHiatus) chips.appendChild(el('span', 'pill hiatus', 'Hiatus'));
+    return chips;
+  }
+  function wishRow(item) {
+    var info = wishAbout(item);
+    var b = el('button', 'wish');
+    b.type = 'button';
+    b.onclick = function () { openWish(item); };
+    b.appendChild(cover(item, { cover: info.cover }));
+    var text = el('span', 'text');
+    text.appendChild(el('strong', '', item.title));
+    if (info.muId === null) text.appendChild(el('span', 'blurb', 'No match found. Tap to fix.'));
+    else if (!item.checkedAt) text.appendChild(el('span', 'blurb', demo ? '' : 'Details arrive with the next check.'));
+    else {
+      text.appendChild(wishChips(info));
+      var tags = el('span', 'chips');
+      (info.genres || []).slice(0, 3).forEach(function (g) { tags.appendChild(el('span', 'tag', g)); });
+      if (tags.children.length) text.appendChild(tags);
+      if (info.description) text.appendChild(el('span', 'blurb', info.description));
+    }
+    b.appendChild(text);
+    return b;
+  }
+  function renderWish() {
+    var box = $('#wishes');
+    box.textContent = '';
+    var all = wishlist.slice().reverse(); // newest first
+    var counts = {};
+    all.forEach(function (i) { (wishAbout(i).genres || []).forEach(function (g) { counts[g] = (counts[g] || 0) + 1; }); });
+    var genres = Object.keys(counts).sort(function (a, b) { return counts[b] - counts[a] || a.localeCompare(b); }).slice(0, 14);
+    if (wishGenre && !counts[wishGenre]) wishGenre = null;
+    var nav = $('#tabs');
+    nav.textContent = '';
+    nav.hidden = !genres.length;
+    [null].concat(genres).forEach(function (g) {
+      var b = el('button', '', g || 'All');
+      b.appendChild(el('span', '', String(g ? counts[g] : all.length)));
+      b.setAttribute('aria-pressed', String(wishGenre === g));
+      b.onclick = function () { wishGenre = g; render(); };
+      nav.appendChild(b);
+    });
+    var q = $('#search').value.trim().toLowerCase();
+    var shown = all.filter(function (i) {
+      var info = wishAbout(i), hay = [i.title].concat(info.genres || [], info.tags || []).join(' ').toLowerCase();
+      return (!wishGenre || (info.genres || []).indexOf(wishGenre) !== -1) && (!q || hay.indexOf(q) !== -1);
+    });
+    shown.forEach(function (i) { box.appendChild(wishRow(i)); });
+    if (!shown.length) {
+      var words = !wishReady && !demo ? 'Update Code.gs in Apps Script to use the wishlist.'
+        : q || wishGenre ? 'Nothing here that matches.' : 'Nothing here. Add a title you want to read!';
+      box.appendChild(sticker(words, q || wishGenre ? 'search' : 'wishlist'));
+    }
+  }
+
+  function openWish(item) {
+    wishing = item;
+    var form = $('#wish form'), f = form.elements, info = item ? wishAbout(item) : {};
+    form.reset();
+    $('#wArt h2').textContent = item ? item.title : 'Add to wishlist';
+    var img = $('#wArt img');
+    img.hidden = !info.cover;
+    if (info.cover) img.src = info.cover; else img.removeAttribute('src');
+    var chips = $('#wChips');
+    chips.textContent = '';
+    if (item) Array.prototype.slice.call(wishChips(info).children).forEach(function (c) { chips.appendChild(c); });
+    var tags = $('#wTags');
+    tags.textContent = '';
+    (info.genres || []).forEach(function (g) { tags.appendChild(el('span', 'tag', g)); });
+    (info.tags || []).forEach(function (g) { tags.appendChild(el('span', 'tag dim', g)); });
+    $('#wSynopsis').textContent = info.description || (item && info.muId === null ? 'No match found. Tap the pencil to fix it.' : item && !demo ? 'The synopsis arrives with the next check.' : '');
+    $('#wMeta').textContent = [info.authors && info.authors.length ? 'By ' + info.authors.join(', ') : '',
+      info.rating && info.votes ? info.rating + ' from ' + Number(info.votes).toLocaleString() + ' votes' : ''].filter(Boolean).join(' · ');
+    var links = $('#wLinks');
+    links.textContent = '';
+    [['MangaUpdates', info.url], ['MangaDex', info.mdUrl]].forEach(function (l) {
+      if (!l[1] || l[1].indexOf('https://') !== 0) return;
+      var a = el('a', '', l[0]);
+      a.href = l[1]; a.target = '_blank'; a.rel = 'noopener';
+      links.appendChild(a);
+    });
+    f.match.textContent = '';
+    f.match.appendChild(new Option(info.name ? 'Keep: ' + info.name : 'Automatic', ''));
+    (info.candidates || []).forEach(function (c) {
+      f.match.appendChild(new Option([c.title, c.type, c.year].filter(Boolean).join(', '), c.muId));
+    });
+    if (item) f.title.value = item.title;
+    wishMode(item ? 'view' : 'new');
+    var sheet = $('#wish');
+    sheet.classList.remove('closing');
+    if (!sheet.open) sheet.showModal();
+    if (!item) f.title.focus();
+  }
+  // view: read about it, then start it. fix and new: change the title or match, then save.
+  var wMode = 'view';
+  function wishMode(mode) {
+    wMode = mode;
+    var editing = mode !== 'view';
+    $('#wFix').hidden = !editing;
+    $('#wish .titleField').hidden = false;
+    $('#wRemove').hidden = !wishing;
+    $('#wEdit').hidden = !wishing;
+    $('#wEdit').setAttribute('aria-expanded', String(mode === 'fix'));
+    $('#wMain').textContent = editing ? 'Save' : 'Start reading';
+    ['#wTags', '#wSynopsis', '#wMeta', '#wLinks'].forEach(function (id) { $(id).hidden = editing && mode === 'new'; });
+    $('#wish .actions').classList.remove('sure');
+    $('#wKeep').hidden = $('#wSure').hidden = true;
   }
 
   function groups(shown) {
@@ -493,7 +622,7 @@
   var nativeClose = HTMLDialogElement.prototype.close;
   HTMLDialogElement.prototype.close = function (value) {
     var d = this;
-    var sheet = d.id === 'editor' || d.id === 'importer';
+    var sheet = d.id === 'editor' || d.id === 'importer' || d.id === 'wish';
     if (!d.open || !sheet || d.classList.contains('closing') || matchMedia('(prefers-reduced-motion: reduce)').matches) return nativeClose.call(d, value);
     d.classList.add('closing');
     setTimeout(function () {
@@ -519,6 +648,69 @@
   $('#importClose').onclick = function () { $('#importer').close('cancel'); };
   $('#close').onclick = function () { $('#editor').close('cancel'); };
 
+  /* ---------- wishlist popup ---------- */
+
+  $('#wishClose').onclick = function () { $('#wish').close('cancel'); };
+  $('#wEdit').onclick = function () { wishMode(wMode === 'fix' ? 'view' : 'fix'); if (wMode === 'fix') $('#wFix').scrollIntoView({ block: 'nearest', behavior: 'smooth' }); };
+  $('#wRemove').onclick = function () {
+    $('#wish .actions').classList.add('sure');
+    $('#wKeep').hidden = $('#wSure').hidden = false;
+  };
+  $('#wKeep').onclick = function () { wishMode(wMode); };
+  $('#wMain').onclick = function () {
+    var f = $('#wish form').elements;
+    if (wMode === 'view') { // start reading: it moves to the library with nothing read
+      var item = wishing;
+      if (!item) return;
+      $('#wish').close('cancel');
+      wishlist = wishlist.filter(function (i) { return i !== item; });
+      items.push({ id: item.id, title: item.title, muId: item.muId, read: 0, info: item.info, checkedAt: item.checkedAt });
+      send('promote', { id: item.id });
+      note(item.title + ' is in your library now.');
+      return;
+    }
+    var title = f.title.value.trim();
+    if (!title) { f.title.focus(); return; }
+    var entry = wishing || { id: Logic.slug(title) + '-' + Date.now().toString(36) };
+    var renamed = wishing && wishing.title !== title;
+    if (renamed) { delete entry.muId; delete entry.info; }
+    var linked = Logic.idFromLink(f.link.value), chosen = linked || f.match.value;
+    var relook = !wishing || renamed || (chosen && chosen !== String(entry.muId || ''));
+    entry.title = title;
+    if (chosen) entry.muId = chosen;
+    if (relook) delete entry.checkedAt;
+    if (!wishing) wishlist.push(entry);
+    $('#wish').close('cancel');
+    var saved = send('wsave', { item: entry });
+    if (relook && saved) saved.then(function () { check(false); });
+    if (f.link.value && !linked) note('That link was not a MangaUpdates series page.');
+  };
+  $('#wSure').onclick = function () {
+    var gone = wishing, at = wishlist.indexOf(gone);
+    if (!gone) return;
+    flushDelete();
+    $('#wish').close('cancel');
+    wishlist = wishlist.filter(function (i) { return i !== gone; });
+    cache();
+    render();
+    pending = { item: gone, kind: 'wish', timer: setTimeout(flushDelete, 7000) };
+    var toast = $('#toast');
+    toast.querySelector('span').textContent = gone.title + ' removed';
+    toast.querySelector('button').hidden = false;
+    toast.querySelector('button').onclick = function () {
+      if (!pending || pending.item !== gone) return;
+      clearTimeout(pending.timer);
+      pending = null;
+      toast.hidden = true;
+      wishlist.splice(Math.min(at, wishlist.length), 0, gone);
+      cache();
+      render();
+    };
+    toast.hidden = false;
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(function () { toast.hidden = true; }, 7000);
+  };
+
   // Delete asks once inside the popup, then offers Undo.
   function asking(on) {
     $('#editor .actions').classList.toggle('sure', on);
@@ -531,15 +723,15 @@
   function flushDelete() {
     if (!pending) return;
     clearTimeout(pending.timer);
-    var id = pending.item.id;
+    var id = pending.item.id, kind = pending.kind;
     pending = null;
-    send('delete', { id: id });
+    send(kind === 'wish' ? 'wdelete' : 'delete', { id: id });
   }
   // Leaving the page counts as "yes, delete".
   function leaving() {
     if (!pending || demo || !navigator.sendBeacon) return;
     clearTimeout(pending.timer);
-    navigator.sendBeacon(API, JSON.stringify({ key: store('key'), action: 'delete', id: pending.item.id }));
+    navigator.sendBeacon(API, JSON.stringify({ key: store('key'), action: pending.kind === 'wish' ? 'wdelete' : 'delete', id: pending.item.id }));
     pending = null;
   }
   window.addEventListener('pagehide', leaving);
@@ -553,7 +745,7 @@
     items = items.filter(function (i) { return i !== gone; });
     cache();
     render();
-    pending = { item: gone, timer: setTimeout(flushDelete, 7000) };
+    pending = { item: gone, kind: 'library', timer: setTimeout(flushDelete, 7000) };
     var toast = $('#toast');
     toast.querySelector('span').textContent = gone.title + ' deleted';
     toast.querySelector('button').hidden = false;
@@ -634,11 +826,12 @@
   $('#lock').onclick = function () {
     store('key', '');
     store('cache', []);
+    store('wcache', []);
     tab = null;
     start();
     openGate();
   };
-  $('#add').onclick = function () { open(null); };
+  $('#add').onclick = function () { if (page === 'wishlist') openWish(null); else open(null); };
   $('#check').onclick = function () {
     showLoading('Looking for new chapters…');
     $('#background').hidden = false; // the fetch takes minutes, so never trap anyone here
@@ -648,18 +841,19 @@
 
   /* ---------- library and schedule ---------- */
 
-  function turnPage() {
-    page = page === 'library' ? 'schedule' : 'library';
-    var name = page === 'library' ? 'Library' : 'Schedule';
-    $('#title span').textContent = name;
-    $('#title').setAttribute('aria-label', name + '. Swipe or press to switch page.');
+  function turnPage(step) {
+    var at = PAGES.map(function (p) { return p[0]; }).indexOf(page);
+    var next = PAGES[(at + (step || 1) + PAGES.length) % PAGES.length];
+    page = next[0];
+    $('#title span').textContent = next[1];
+    $('#title').setAttribute('aria-label', next[1] + '. Swipe or press to switch page.');
     document.body.dataset.page = page;
     dayShown = 0; // the schedule always opens on today
     showMenu(false);
     render();
     window.scrollTo(0, 0);
   }
-  // Swipe the title either way to switch; a tap or Enter does the same.
+  // Swipe the title left for the next page, right for the one before; a tap or Enter goes to the next.
   var startX = null, swiped = false;
   $('#title').addEventListener('pointerdown', function (e) {
     startX = e.clientX;
@@ -667,13 +861,13 @@
     this.setPointerCapture(e.pointerId);
   });
   $('#title').addEventListener('pointerup', function (e) {
-    if (startX !== null && Math.abs(e.clientX - startX) > 30) { swiped = true; turnPage(); }
+    if (startX !== null && Math.abs(e.clientX - startX) > 30) { swiped = true; turnPage(e.clientX < startX ? 1 : -1); }
     startX = null;
   });
   $('#title').addEventListener('pointercancel', function () { startX = null; });
   $('#title').onclick = function () {
     if (swiped) { swiped = false; return; } // the swipe already turned the page
-    turnPage();
+    turnPage(1);
   };
 
   /* ---------- layout switcher ---------- */
