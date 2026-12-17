@@ -883,16 +883,24 @@
     var t = e.changedTouches[0], dx = t.clientX - touch.x, dy = t.clientY - touch.y;
     touch = null;
     if (Math.abs(dx) < 60 || Math.abs(dx) < Math.abs(dy) * 1.5) return; // a scroll, not a swipe
-    var step = dx < 0 ? 1 : -1;
+    var step = dx < 0 ? 1 : -1, moved = false;
     if (page === 'schedule') {
       var day = dayShown + step;
-      if (day >= 0 && day <= 6) { dayShown = day; render(); }
+      if (day >= 0 && day <= 6) { dayShown = day; moved = true; }
     } else if (page === 'wishlist') {
       var at = wishTabs.indexOf(wishGenre) + step;
-      if (at >= 0 && at < wishTabs.length) { wishGenre = wishTabs[at]; render(); }
+      if (at >= 0 && at < wishTabs.length) { wishGenre = wishTabs[at]; moved = true; }
     } else {
       var ids = TABS.map(function (t) { return t[0]; }), here = ids.indexOf(tab || 'all') + step;
-      if (here >= 0 && here < ids.length) { tab = ids[here]; render(); }
+      if (here >= 0 && here < ids.length) { tab = ids[here]; moved = true; }
+    }
+    if (!moved) return;
+    render();
+    // The new tab slides in from the side you swiped towards.
+    var box = $(page === 'schedule' ? '#week' : page === 'wishlist' ? '#wishes' : '#list');
+    if (box.animate && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      box.animate([{ opacity: 0, transform: 'translateX(' + step * 44 + 'px)' }, { opacity: 1, transform: 'none' }],
+        { duration: 240, easing: 'cubic-bezier(.2, .8, .2, 1)' });
     }
     var on = document.querySelector('#tabs [aria-pressed=true], .days [aria-pressed=true]');
     if (on && on.scrollIntoView) on.scrollIntoView({ block: 'nearest', inline: 'center' });
