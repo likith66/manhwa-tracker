@@ -106,10 +106,9 @@ a { color: var(--read); }
 
 /* schedule */
 .days { position: relative; isolation: isolate; display: flex; gap: 6px; margin: 4px 0 14px; }
-.days .mover { position: absolute; z-index: 0; top: 0; bottom: 0; left: 0; width: calc((100% - 36px) / 7); border-radius: 16px; background: #ff3355; transform: translateX(calc(var(--n, 0) * (100% + 6px))); transition: transform .32s cubic-bezier(.3, .9, .3, 1); }
+.days .mover { position: absolute; z-index: 0; top: 0; bottom: 0; left: 0; width: 0; border-radius: 16px; background: #ff3355; }
 .days button { position: relative; flex: 1; min-width: 0; display: flex; flex-direction: column; align-items: center; gap: 1px; padding: 8px 0; border-radius: 16px; background: none; color: var(--soft); font-size: .72rem; font-weight: 600; transition: color .2s ease; }
 .days button::before { content: ""; position: absolute; z-index: -1; inset: 0; border-radius: 16px; background: var(--line); }
-@media (prefers-reduced-motion: reduce) { .days .mover { transition: none; } }
 .days button b { font-size: 1.05rem; font-weight: 800; color: var(--ink); transition: color .2s ease; }
 .days button[aria-pressed="true"] { color: #fff; }
 .days button[aria-pressed="true"] b { color: #fff; }

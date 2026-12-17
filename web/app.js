@@ -219,6 +219,38 @@
 
   var DAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
   var lastDay = null;
+  // The red marker is a jelly: it stretches towards the new day, lands a little long, squashes and settles.
+  function place(picker, n) {
+    var mover = picker.querySelector('.mover'), b = picker.querySelectorAll('button')[n];
+    if (!b || !b.offsetWidth) return null;
+    mover.style.left = b.offsetLeft + 'px';
+    mover.style.width = b.offsetWidth + 'px';
+    return { left: b.offsetLeft, width: b.offsetWidth };
+  }
+  function jelly(picker, from, to) {
+    var mover = picker.querySelector('.mover');
+    var a = from === null || from === to ? null : place(picker, from);
+    var b = place(picker, to); // rests on the new day from here on
+    if (!a || !b || !mover.animate || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    var dir = b.left > a.left ? 1 : -1, hops = Math.abs(to - from);
+    var over = Math.min(16, 7 + hops * 3);
+    var leadFrom = dir > 0 ? a.left + a.width : a.left, leadTo = dir > 0 ? b.left + b.width : b.left;
+    var trailFrom = dir > 0 ? a.left : a.left + a.width, trailTo = dir > 0 ? b.left : b.left + b.width;
+    function frame(lead, trail, tall, offset) {
+      return { left: Math.min(lead, trail) + 'px', width: Math.abs(lead - trail) + 'px', transform: 'scaleY(' + tall + ')', offset: offset, easing: 'ease-out' };
+    }
+    mover.animate([
+      frame(leadFrom, trailFrom, 1, 0),
+      frame(leadTo + dir * over, trailFrom + (trailTo - trailFrom) * 0.3, 0.9, 0.38),          // stretched, thin
+      frame(leadTo + dir * over * 0.3, trailTo + dir * over * 0.5, 1.12, 0.68),                  // lands, squashes
+      frame(leadTo - dir * 1.5, trailTo - dir * 2, 0.98, 0.85),                                   // small rebound
+      frame(leadTo, trailTo, 1, 1)
+    ], { duration: 620 });
+  }
+  window.addEventListener('resize', function () {
+    var picker = document.querySelector('#week .days');
+    if (picker && page === 'schedule') place(picker, dayShown);
+  });
   function renderWeek() {
     var box = $('#week');
     var week = Logic.schedule(items, today());
@@ -241,10 +273,7 @@
       box.appendChild(picker);
       box.appendChild(body);
     }
-    var mover = picker.querySelector('.mover');
-    if (first) mover.style.transition = 'none';
-    mover.style.setProperty('--n', String(dayShown));
-    if (first) { mover.offsetWidth; mover.style.transition = ''; }
+    jelly(picker, first ? null : lastDay, dayShown);
     Array.prototype.forEach.call(picker.querySelectorAll('button'), function (b, n) {
       var d = week[n];
       b.firstChild.textContent = n ? DAYS[d.day].slice(0, 3) : 'Today';
