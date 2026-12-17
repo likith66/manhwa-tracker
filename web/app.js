@@ -2,7 +2,7 @@
   var API = (window.MANHWA_CONFIG || {}).apiUrl;
   var STALE_MS = 6 * 3600000, POLL_MS = 15000, GIVE_UP_MS = 10 * 60000;
   var $ = function (s) { return document.querySelector(s); };
-  var items = [], wishlist = [], wishReady = true, wishGenre = null, wishing = null, demo = true, tab = null, editing = null, checking = 0, saving = Promise.resolve();
+  var items = [], wishlist = [], wishTabs = [null], wishReady = true, wishGenre = null, wishing = null, demo = true, tab = null, editing = null, checking = 0, saving = Promise.resolve();
   var quips = null, quipTimer;
   var VIEWS = { wall: '#000000', cards: '#101014', list: '#000000' }, layout = 'wall', page = 'library', dayShown = 0;
   var PAGES = [['library', 'Library'], ['schedule', 'Schedule'], ['wishlist', 'Wishlist']];
@@ -336,6 +336,7 @@
     all.forEach(function (i) { (wishAbout(i).genres || []).forEach(function (g) { counts[g] = (counts[g] || 0) + 1; }); });
     var genres = Object.keys(counts).sort(function (a, b) { return counts[b] - counts[a] || a.localeCompare(b); }).slice(0, 14);
     if (wishGenre && !counts[wishGenre]) wishGenre = null;
+    wishTabs = [null].concat(genres);
     var nav = $('#tabs');
     nav.textContent = '';
     nav.hidden = !genres.length;
@@ -869,6 +870,33 @@
     if (swiped) { swiped = false; return; } // the swipe already turned the page
     turnPage(1);
   };
+
+  // Swipe the page sideways to move to the neighbouring tab (or day, on the schedule).
+  var touch = null;
+  document.addEventListener('touchstart', function (e) {
+    var t = e.touches[0];
+    touch = e.touches.length === 1 && !e.target.closest('#tabs, .days, input, textarea, select, dialog, #views, #settings, header')
+      ? { x: t.clientX, y: t.clientY } : null;
+  }, { passive: true });
+  document.addEventListener('touchend', function (e) {
+    if (!touch) return;
+    var t = e.changedTouches[0], dx = t.clientX - touch.x, dy = t.clientY - touch.y;
+    touch = null;
+    if (Math.abs(dx) < 60 || Math.abs(dx) < Math.abs(dy) * 1.5) return; // a scroll, not a swipe
+    var step = dx < 0 ? 1 : -1;
+    if (page === 'schedule') {
+      var day = dayShown + step;
+      if (day >= 0 && day <= 6) { dayShown = day; render(); }
+    } else if (page === 'wishlist') {
+      var at = wishTabs.indexOf(wishGenre) + step;
+      if (at >= 0 && at < wishTabs.length) { wishGenre = wishTabs[at]; render(); }
+    } else {
+      var ids = TABS.map(function (t) { return t[0]; }), here = ids.indexOf(tab || 'all') + step;
+      if (here >= 0 && here < ids.length) { tab = ids[here]; render(); }
+    }
+    var on = document.querySelector('#tabs [aria-pressed=true], .days [aria-pressed=true]');
+    if (on && on.scrollIntoView) on.scrollIntoView({ block: 'nearest', inline: 'center' });
+  }, { passive: true });
 
   /* ---------- layout switcher ---------- */
 
