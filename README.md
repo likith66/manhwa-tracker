@@ -9,6 +9,10 @@ Google's servers, so a GitHub Action fetches it and stores it in the Sheet, at a
 with a token, whenever you open the page and the data is more than 6 hours old.
 Without a passphrase the page shows a sample list.
 
+**Wishlist:** the third page (swipe the title). Titles you want to read live in their own `Wishlist` tab of the Sheet.
+The check adds a synopsis, genres, rating, year and authors from MangaUpdates. *Start reading* moves a title to the
+Library with nothing read. Needs `Code.gs` version 4.
+
 ## Set up
 
 1. In your Sheet, open **Extensions → Apps Script** and paste `apps-script/Code.gs`.
