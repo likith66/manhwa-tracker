@@ -121,6 +121,15 @@ a { color: var(--read); }
 
 dialog { width: min(460px, 100%); max-width: 100%; max-height: 92dvh; margin: auto auto 0; padding: 0 16px 16px; border: 0; border-radius: 22px 22px 0 0; background: var(--panel); color: var(--ink); }
 dialog::backdrop { background: #0b0916b3; }
+@keyframes sheet-in { from { opacity: 0; transform: translateY(36px); } }
+@keyframes sheet-out { to { opacity: 0; transform: translateY(36px); } }
+@keyframes fade-in { from { opacity: 0; } }
+@keyframes fade-out { to { opacity: 0; } }
+dialog[open] { animation: sheet-in .32s cubic-bezier(.2, .8, .2, 1); }
+dialog[open]::backdrop { animation: fade-in .32s ease; }
+dialog.closing { animation: sheet-out .18s ease-in forwards; }
+dialog.closing::backdrop { animation: fade-out .18s ease-in forwards; }
+@media (prefers-reduced-motion: reduce) { dialog[open], dialog[open]::backdrop, dialog.closing, dialog.closing::backdrop { animation: none; } }
 #editor form { position: relative; }
 #close { position: absolute; top: 12px; right: 0; z-index: 1; width: 34px; height: 34px; border-radius: 50%; background: var(--line); color: var(--ink); font-size: 1.4rem; line-height: 1; }
 #art { display: flex; gap: 16px; align-items: flex-end; padding: 22px 40px 18px 0; }

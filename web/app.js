@@ -455,7 +455,9 @@
       links.appendChild(a);
     });
     $('#editor').returnValue = '';
-    $('#editor').showModal();
+    var sheet = $('#editor');
+    sheet.classList.remove('closing');
+    if (!sheet.open) sheet.showModal();
   }
 
   Array.prototype.forEach.call(document.querySelectorAll('[data-step]'), function (b) {
@@ -486,6 +488,20 @@
     if (relook && saved) saved.then(function () { check(false); });
     if (f.link.value && !linked) note('That link was not a MangaUpdates series page.');
   });
+
+  // The two sheets slide down before they close.
+  var nativeClose = HTMLDialogElement.prototype.close;
+  HTMLDialogElement.prototype.close = function (value) {
+    var d = this;
+    var sheet = d.id === 'editor' || d.id === 'importer';
+    if (!d.open || !sheet || d.classList.contains('closing') || matchMedia('(prefers-reduced-motion: reduce)').matches) return nativeClose.call(d, value);
+    d.classList.add('closing');
+    setTimeout(function () {
+      if (!d.classList.contains('closing')) return; // reopened in the meantime
+      d.classList.remove('closing');
+      nativeClose.call(d, value);
+    }, 180);
+  };
 
   // Tap outside the sheet, or the ×, to close.
   Array.prototype.forEach.call(document.querySelectorAll('dialog'), function (d) {
@@ -559,7 +575,8 @@
     var d = $('#importer');
     d.querySelector('form').reset();
     d.returnValue = '';
-    d.showModal();
+    d.classList.remove('closing');
+    if (!d.open) d.showModal();
   };
   $('#importer [name=file]').onchange = function () {
     var file = this.files[0];
