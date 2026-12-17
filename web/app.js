@@ -218,25 +218,43 @@
   }
 
   var DAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
+  var lastDay = null;
   function renderWeek() {
     var box = $('#week');
-    box.textContent = '';
     var week = Logic.schedule(items, today());
-    var picker = el('nav', 'days');
-    picker.setAttribute('aria-label', 'Day');
-    week.forEach(function (d, n) {
-      var b = el('button');
-      b.type = 'button';
-      b.appendChild(el('span', '', n ? DAYS[d.day].slice(0, 3) : 'Today'));
-      b.appendChild(el('b', '', String(d.entries.length)));
+    var picker = box.querySelector('.days'), body = box.querySelector('.dayBody');
+    var first = !picker;
+    if (first) { // built once, so the red marker can slide from day to day
+      box.textContent = '';
+      picker = el('nav', 'days');
+      picker.setAttribute('aria-label', 'Day');
+      picker.appendChild(el('span', 'mover'));
+      week.forEach(function (d, n) {
+        var b = el('button');
+        b.type = 'button';
+        b.appendChild(el('span', ''));
+        b.appendChild(el('b', ''));
+        b.onclick = function () { dayShown = n; renderWeek(); };
+        picker.appendChild(b);
+      });
+      body = el('div', 'dayBody');
+      box.appendChild(picker);
+      box.appendChild(body);
+    }
+    var mover = picker.querySelector('.mover');
+    if (first) mover.style.transition = 'none';
+    mover.style.setProperty('--n', String(dayShown));
+    if (first) { mover.offsetWidth; mover.style.transition = ''; }
+    Array.prototype.forEach.call(picker.querySelectorAll('button'), function (b, n) {
+      var d = week[n];
+      b.firstChild.textContent = n ? DAYS[d.day].slice(0, 3) : 'Today';
+      b.lastChild.textContent = String(d.entries.length);
       b.setAttribute('aria-pressed', String(n === dayShown));
       b.setAttribute('aria-label', DAYS[d.day] + ', ' + d.entries.length + ' expected');
-      b.onclick = function () { dayShown = n; renderWeek(); };
-      picker.appendChild(b);
     });
-    box.appendChild(picker);
+    body.textContent = '';
     var d = week[dayShown];
-    box.appendChild(el('h2', '', (dayShown === 0 ? 'Today, ' : dayShown === 1 ? 'Tomorrow, ' : '') + DAYS[d.day]));
+    body.appendChild(el('h2', '', (dayShown === 0 ? 'Today, ' : dayShown === 1 ? 'Tomorrow, ' : '') + DAYS[d.day]));
     d.entries.forEach(function (x) {
       var row = opener('due', x.item);
       row.appendChild(cover(x.item, x.v));
@@ -248,9 +266,18 @@
       if (x.v.unread) chips.appendChild(el('span', 'chip hot', x.v.unread + ' new'));
       text.appendChild(chips);
       row.appendChild(text);
-      box.appendChild(row);
+      body.appendChild(row);
     });
-    if (!d.entries.length) box.appendChild(sticker('Nothing here. No releases expected ' + (dayShown ? 'on ' + DAYS[d.day] : 'today') + '.', 'schedule'));
+    if (!d.entries.length) body.appendChild(sticker('Nothing here. No releases expected ' + (dayShown ? 'on ' + DAYS[d.day] : 'today') + '.', 'schedule'));
+    // The list eases in from the side the marker is heading to.
+    if (!first && lastDay !== null && lastDay !== dayShown) slideIn(body, dayShown > lastDay ? 1 : -1);
+    lastDay = dayShown;
+  }
+  // A short fade with a small nudge, so the page itself never shifts.
+  function slideIn(node, step) {
+    if (!node.animate || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    node.animate([{ opacity: 0, transform: 'translateX(' + step * 14 + 'px)' }, { opacity: 1, transform: 'none' }],
+      { duration: 220, easing: 'cubic-bezier(.2, .8, .2, 1)' });
   }
 
   function render() {
@@ -850,6 +877,8 @@
     $('#title').setAttribute('aria-label', next[1] + '. Swipe or press to switch page.');
     document.body.dataset.page = page;
     dayShown = 0; // the schedule always opens on today
+    $('#week').textContent = '';
+    lastDay = null;
     showMenu(false);
     render();
     window.scrollTo(0, 0);
@@ -896,12 +925,7 @@
     }
     if (!moved) return;
     render();
-    // The new tab slides in from the side you swiped towards.
-    var box = $(page === 'schedule' ? '#week' : page === 'wishlist' ? '#wishes' : '#list');
-    if (box.animate && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
-      box.animate([{ opacity: 0, transform: 'translateX(' + step * 44 + 'px)' }, { opacity: 1, transform: 'none' }],
-        { duration: 240, easing: 'cubic-bezier(.2, .8, .2, 1)' });
-    }
+    if (page !== 'schedule') slideIn($(page === 'wishlist' ? '#wishes' : '#list'), step);
     var on = document.querySelector('#tabs [aria-pressed=true], .days [aria-pressed=true]');
     if (on && on.scrollIntoView) on.scrollIntoView({ block: 'nearest', inline: 'center' });
   }, { passive: true });
