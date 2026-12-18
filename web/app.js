@@ -314,6 +314,15 @@
     if (!first && lastDay !== null && lastDay !== dayShown) slideIn(body, dayShown > lastDay ? 1 : -1);
     lastDay = dayShown;
   }
+  // The header stays put; the schedule's day picker parks right under it.
+  (function () {
+    var top = $('#top');
+    function measure() { document.documentElement.style.setProperty('--top', top.offsetHeight + 'px'); }
+    measure();
+    if (window.ResizeObserver) new ResizeObserver(measure).observe(top);
+    window.addEventListener('resize', measure);
+  })();
+
   // A short fade with a small nudge, so the page itself never shifts.
   function slideIn(node, step) {
     if (!node.animate || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
