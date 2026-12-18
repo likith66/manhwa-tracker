@@ -324,9 +324,9 @@
   })();
 
   // A short fade with a small nudge, so the page itself never shifts.
-  function slideIn(node, step) {
+  function slideIn(node, step, still) {
     if (!node.animate || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
-    node.animate([{ opacity: 0, transform: 'translateX(' + step * 14 + 'px)' }, { opacity: 1, transform: 'none' }],
+    node.animate([{ opacity: 0, transform: still ? 'none' : 'translateX(' + step * 14 + 'px)' }, { opacity: 1, transform: 'none' }],
       { duration: 220, easing: 'cubic-bezier(.2, .8, .2, 1)' });
   }
 
@@ -1008,7 +1008,7 @@
     }
     if (!moved) return;
     render();
-    if (page !== 'schedule') slideIn($(page === 'wishlist' ? '#wishes' : '#list'), step);
+    if (page !== 'schedule') slideIn($(page === 'wishlist' ? '#wishes' : '#list'), step, true); // fade only: nothing on the page moves
     var on = document.querySelector('#tabs [aria-pressed=true], .days [aria-pressed=true]');
     if (on && on.scrollIntoView) on.scrollIntoView({ block: 'nearest', inline: 'center' });
   }, { passive: true });
