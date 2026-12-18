@@ -219,37 +219,49 @@
 
   var DAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
   var lastDay = null;
-  // The red marker is a jelly: it stretches towards the new day, lands a little long, squashes and settles.
-  function place(picker, n) {
-    var mover = picker.querySelector('.mover'), b = picker.querySelectorAll('button')[n];
-    if (!b || !b.offsetWidth) return null;
-    mover.style.left = b.offsetLeft + 'px';
-    mover.style.width = b.offsetWidth + 'px';
-    return { left: b.offsetLeft, width: b.offsetWidth };
-  }
+  // The red marker is a jelly. Its two edges are springs: the front edge hurries to the new day, the back edge
+  // lags behind (so it stretches), and both overshoot and wobble before they settle.
   function jelly(picker, from, to) {
-    var mover = picker.querySelector('.mover');
-    var a = from === null || from === to ? null : place(picker, from);
-    var b = place(picker, to); // rests on the new day from here on
-    if (!a || !b || !mover.animate || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
-    var dir = b.left > a.left ? 1 : -1, hops = Math.abs(to - from);
-    var over = Math.min(16, 7 + hops * 3);
-    var leadFrom = dir > 0 ? a.left + a.width : a.left, leadTo = dir > 0 ? b.left + b.width : b.left;
-    var trailFrom = dir > 0 ? a.left : a.left + a.width, trailTo = dir > 0 ? b.left : b.left + b.width;
-    function frame(lead, trail, tall, offset) {
-      return { left: Math.min(lead, trail) + 'px', width: Math.abs(lead - trail) + 'px', transform: 'scaleY(' + tall + ')', offset: offset, easing: 'ease-out' };
+    var mover = picker.querySelector('.mover'), btn = picker.querySelectorAll('button'), target = btn[to];
+    if (!target || !target.offsetWidth) return;
+    var st = picker._jelly || (picker._jelly = { L: target.offsetLeft, R: target.offsetLeft + target.offsetWidth, vL: 0, vR: 0, raf: 0 });
+    st.Lt = target.offsetLeft;
+    st.Rt = target.offsetLeft + target.offsetWidth;
+    st.w = target.offsetWidth;
+    var calm = from === null || from === to || !mover.animate || matchMedia('(prefers-reduced-motion: reduce)').matches;
+    function draw() {
+      var width = Math.max(st.w * 0.72, st.R - st.L); // never thinner than a squeezed jelly
+      var tall = Math.min(1.14, Math.max(0.86, Math.sqrt(st.w / width))); // squeezed sideways, so it swells up and down
+      mover.style.left = st.L + 'px';
+      mover.style.width = width + 'px';
+      mover.style.transform = 'scaleY(' + tall.toFixed(3) + ')';
     }
-    mover.animate([
-      frame(leadFrom, trailFrom, 1, 0),
-      frame(leadTo + dir * over, trailFrom + (trailTo - trailFrom) * 0.3, 0.9, 0.38),          // stretched, thin
-      frame(leadTo + dir * over * 0.3, trailTo + dir * over * 0.5, 1.12, 0.68),                  // lands, squashes
-      frame(leadTo - dir * 1.5, trailTo - dir * 2, 0.98, 0.85),                                   // small rebound
-      frame(leadTo, trailTo, 1, 1)
-    ], { duration: 620 });
+    if (calm) { cancelAnimationFrame(st.raf); st.raf = 0; st.L = st.Lt; st.R = st.Rt; st.vL = st.vR = 0; draw(); return; }
+    var right = st.Lt > st.L || (st.Lt === st.L && st.Rt > st.R);
+    // [stiffness, damping]: the leading edge is stiff and quick, the trailing edge soft and slow.
+    st.kL = right ? [170, 15] : [380, 21];
+    st.kR = right ? [380, 21] : [170, 15];
+    if (st.raf) return; // already moving: the springs just pick up the new target
+    var last = performance.now();
+    (function step(now) {
+      var dt = Math.min(0.05, (now - last) / 1000);
+      last = now;
+      for (var t = 0; t < dt; t += 1 / 240) {
+        var h = Math.min(1 / 240, dt - t);
+        st.vL += (-st.kL[0] * (st.L - st.Lt) - st.kL[1] * st.vL) * h;
+        st.vR += (-st.kR[0] * (st.R - st.Rt) - st.kR[1] * st.vR) * h;
+        st.L += st.vL * h;
+        st.R += st.vR * h;
+      }
+      draw();
+      var resting = Math.abs(st.L - st.Lt) < 0.05 && Math.abs(st.R - st.Rt) < 0.05 && Math.abs(st.vL) < 0.5 && Math.abs(st.vR) < 0.5;
+      if (resting) { st.L = st.Lt; st.R = st.Rt; st.vL = st.vR = 0; st.raf = 0; draw(); return; }
+      st.raf = requestAnimationFrame(step);
+    })(last);
   }
   window.addEventListener('resize', function () {
     var picker = document.querySelector('#week .days');
-    if (picker && page === 'schedule') place(picker, dayShown);
+    if (picker && page === 'schedule') jelly(picker, null, dayShown);
   });
   function renderWeek() {
     var box = $('#week');
