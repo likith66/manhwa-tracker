@@ -15,6 +15,7 @@
   <div id="top">
   <header>
     <h1><button type="button" id="title"><span>Library</span><i aria-hidden="true"><b></b><b></b><b></b></i></button></h1>
+    <button type="button" id="find" class="round" aria-label="Search" aria-expanded="false"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l4.5 4.5"/></svg></button>
     <button type="button" id="add" class="round" aria-label="Add a title"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></button>
     <div id="settings">
       <button type="button" id="gear" class="round" aria-label="Settings" aria-haspopup="true" aria-expanded="false"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg></button>
@@ -26,9 +27,13 @@
         <p>Data from <a href="https://www.mangaupdates.com" target="_blank" rel="noopener">MangaUpdates</a> and <a href="https://mangadex.org" target="_blank" rel="noopener">MangaDex</a></p>
       </div>
     </div>
+    <div id="finder" hidden>
+      <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l4.5 4.5"/></svg>
+      <input id="search" type="search" placeholder="Search your titles" aria-label="Search" autocomplete="off">
+      <button type="button" id="findClose" aria-label="Close search">×</button>
+    </div>
   </header>
   <nav id="tabs" aria-label="Show"></nav>
-  <input id="search" type="search" placeholder="Search your titles" aria-label="Search your titles">
   </div>
   <main id="list"></main>
   <main id="week" hidden></main>

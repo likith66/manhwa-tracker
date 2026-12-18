@@ -333,7 +333,8 @@
   function render() {
     var library = page === 'library';
     $('#list').hidden = $('#views').hidden = !library;
-    $('#tabs').hidden = $('#search').hidden = page === 'schedule';
+    $('#tabs').hidden = $('#find').hidden = page === 'schedule';
+    if (page === 'schedule' && !$('#finder').hidden) searchBox(false);
     $('#week').hidden = page !== 'schedule';
     $('#wishes').hidden = page !== 'wishlist';
     $('#search').placeholder = library ? 'Search your titles' : 'Search titles or genres';
@@ -915,6 +916,38 @@
     $('#background').hidden = false; // the fetch takes minutes, so never trap anyone here
     check(true);
   };
+  // The search is a round icon that opens into a field over the header.
+  var searchOpen = false;
+  function searchBox(open) {
+    var box = $('#finder'), find = $('#find'), head = $('header');
+    if (open === searchOpen) return;
+    searchOpen = open;
+    find.setAttribute('aria-expanded', String(open));
+    head.classList.toggle('searching', open);
+    var from = find.offsetLeft;
+    if (open) {
+      box.style.transition = 'none';
+      box.style.left = from + 'px';
+      box.style.width = find.offsetWidth + 'px';
+      box.hidden = false;
+      box.offsetWidth;
+      box.style.transition = '';
+      box.style.left = '0px';
+      box.style.width = head.clientWidth + 'px';
+      setTimeout(function () { $('#search').focus(); }, 120);
+    } else {
+      $('#search').blur();
+      box.style.left = from + 'px';
+      box.style.width = find.offsetWidth + 'px';
+      setTimeout(function () { if (!searchOpen) box.hidden = true; }, 300);
+      if ($('#search').value) { $('#search').value = ''; render(); }
+    }
+  }
+  $('#find').onclick = function () { searchBox(true); };
+  $('#findClose').onclick = function () { searchBox(false); };
+  $('#search').addEventListener('keydown', function (e) { if (e.key === 'Escape') searchBox(false); });
+  $('#search').addEventListener('blur', function () { if (!this.value) searchBox(false); });
+  window.addEventListener('resize', function () { if (searchOpen) $('#finder').style.width = $('header').clientWidth + 'px'; });
   $('#search').oninput = render;
 
   /* ---------- library and schedule ---------- */
