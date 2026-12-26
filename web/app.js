@@ -273,7 +273,6 @@
       week.forEach(function (d, n) {
         var b = el('button');
         b.type = 'button';
-        b.appendChild(el('span', ''));
         b.appendChild(el('b', ''));
         b.onclick = function () { dayShown = n; renderWeek(); };
         picker.appendChild(b);
@@ -328,6 +327,12 @@
   }
 
   // Tab buttons stay in place between renders, so only the pill and the count change.
+  function setCount(n) {
+    var c = $('#count');
+    if (c.textContent === n) return;
+    c.textContent = n;
+    if (c.animate) c.animate([{ transform: 'scale(.6)' }, { transform: 'scale(1.12)' }, { transform: 'none' }], { duration: 260, easing: 'ease-out' });
+  }
   function setTabs(nav, defs) {
     var btns = Array.prototype.slice.call(nav.querySelectorAll('button'));
     var same = btns.length === defs.length && btns.every(function (b, i) { return b.dataset.l === defs[i].label && b.dataset.page === page; });
@@ -336,14 +341,13 @@
       btns = defs.map(function (d) {
         var b = el('button', '', d.label);
         b.dataset.l = d.label; b.dataset.page = page;
-        b.appendChild(el('span', ''));
         nav.appendChild(b);
         return b;
       });
     }
     defs.forEach(function (d, i) {
       var b = btns[i];
-      if (d.on) b.lastChild.textContent = d.count;
+      if (d.on) setCount(d.count);
       b.setAttribute('aria-pressed', String(d.on));
       b.onclick = d.go;
     });
@@ -398,7 +402,7 @@
     $('#views').hidden = page === 'schedule';
     applyLayout();
     showLast();
-    $('#tabs').hidden = $('#find').hidden = page === 'schedule';
+    $('#tabs').hidden = $('#find').hidden = $('#count').hidden = page === 'schedule';
     if (page === 'schedule' && !$('#finder').hidden) searchBox(false);
     $('#week').hidden = page !== 'schedule';
     $('#wishes').hidden = page !== 'wishlist';
