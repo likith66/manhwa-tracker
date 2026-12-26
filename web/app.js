@@ -327,22 +327,61 @@
       { duration: 220, easing: 'cubic-bezier(.2, .8, .2, 1)' });
   }
 
-  // One red pill that glides to whichever tab is chosen.
-  var pill = null;
-  function slidePill(nav) {
+  // Tab buttons stay in place between renders, so only the pill and the count change.
+  function setTabs(nav, defs) {
+    var btns = Array.prototype.slice.call(nav.querySelectorAll('button'));
+    var same = btns.length === defs.length && btns.every(function (b, i) { return b.dataset.l === defs[i].label && b.dataset.page === page; });
+    if (!same) {
+      nav.textContent = '';
+      btns = defs.map(function (d) {
+        var b = el('button', '', d.label);
+        b.dataset.l = d.label; b.dataset.page = page;
+        b.appendChild(el('span', ''));
+        nav.appendChild(b);
+        return b;
+      });
+    }
+    defs.forEach(function (d, i) {
+      var b = btns[i];
+      if (d.on) b.lastChild.textContent = d.count;
+      b.setAttribute('aria-pressed', String(d.on));
+      b.onclick = d.go;
+    });
+    slidePill(nav, !same);
+  }
+
+  // One red pill that eases toward the chosen tab, and follows it while the tab's width changes.
+  var pill = null, pillX = 0, pillW = 0, pillHold = null, pillUntil = 0, pillBusy = false, pillNav = null;
+  function slidePill(nav, snap) {
     if (!pill) { pill = el('i', 'pillbg'); pill.setAttribute('aria-hidden', 'true'); }
+    pillNav = nav;
+    if (pill.parentNode !== nav) nav.insertBefore(pill, nav.firstChild);
     var on = nav.querySelector('[aria-pressed=true]');
-    var fresh = pill.dataset.page !== page;
-    nav.insertBefore(pill, nav.firstChild);
-    if (!on) { pill.style.opacity = 0; return; }
-    function place() { pill.style.width = on.offsetWidth + 'px'; pill.style.transform = 'translateX(' + on.offsetLeft + 'px)'; pill.style.opacity = 1; }
-    if (fresh || matchMedia('(prefers-reduced-motion: reduce)').matches) {
-      pill.style.transition = 'none'; place(); pill.offsetWidth; pill.style.transition = '';
-    } else {
-      pill.offsetWidth; // the pill keeps its old spot across the rebuild, so this change is animated
-      place();
+    pill.style.opacity = on ? 1 : 0;
+    if (!on) return;
+    if (snap || pill.dataset.page !== page || matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      pillX = on.offsetLeft; pillW = on.offsetWidth; paintPill();
     }
     pill.dataset.page = page;
+    followPill();
+  }
+  function paintPill() {
+    pill.style.width = pillW + 'px';
+    pill.style.transform = 'translateX(' + pillX + 'px)';
+  }
+  function followPill() {
+    pillUntil = Date.now() + 450;
+    if (pillBusy) return;
+    pillBusy = true;
+    (function tick() {
+      var go = pillHold || (pillNav && pillNav.querySelector('[aria-pressed=true]'));
+      if (!go || drag && !drag.settling) { pillBusy = false; return; }
+      var dx = go.offsetLeft - pillX, dw = go.offsetWidth - pillW;
+      pillX += dx * 0.24; pillW += dw * 0.24;
+      if (Math.abs(dx) < 0.4 && Math.abs(dw) < 0.4) { pillX = go.offsetLeft; pillW = go.offsetWidth; }
+      paintPill();
+      if (Date.now() < pillUntil || Math.abs(dx) >= 0.4 || Math.abs(dw) >= 0.4) requestAnimationFrame(tick); else pillBusy = false;
+    })();
   }
 
   function libAll() {
@@ -369,16 +408,10 @@
     if (!tab && all.length) tab = all.some(function (x) { return inTab(x.v, 'unread'); }) ? 'unread' : 'all';
 
     var nav = $('#tabs');
-    nav.textContent = '';
-    TABS.forEach(function (t) {
-      var b = el('button', '', t[1]);
-      if (tab === t[0]) b.appendChild(el('span', '', String(all.filter(function (x) { return inTab(x.v, t[0]); }).length)));
-      b.setAttribute('aria-pressed', String(tab === t[0]));
-      b.onclick = function () { tab = t[0]; render(); };
-      nav.appendChild(b);
-    });
-
-    slidePill(nav);
+    setTabs(nav, TABS.map(function (t) {
+      return { label: t[1], on: tab === t[0], go: function () { tab = t[0]; render(); },
+        count: String(all.filter(function (x) { return inTab(x.v, t[0]); }).length) };
+    }));
     fillLibrary($('#list'), tab || 'all', all);
   }
 
@@ -457,16 +490,11 @@
     if (wishGenre && !counts[wishGenre]) wishGenre = null;
     wishTabs = [null].concat(genres);
     var nav = $('#tabs');
-    nav.textContent = '';
     nav.hidden = !genres.length;
-    [null].concat(genres).forEach(function (g) {
-      var b = el('button', '', g || 'All');
-      if (wishGenre === g) b.appendChild(el('span', '', String(g ? counts[g] : all.length)));
-      b.setAttribute('aria-pressed', String(wishGenre === g));
-      b.onclick = function () { wishGenre = g; render(); };
-      nav.appendChild(b);
-    });
-    slidePill(nav);
+    setTabs(nav, [null].concat(genres).map(function (g) {
+      return { label: g || 'All', on: wishGenre === g, go: function () { wishGenre = g; render(); },
+        count: String(g ? counts[g] : all.length) };
+    }));
     fillWish(box, wishGenre, all);
   }
   function fillWish(box, genre, all) {
@@ -1062,7 +1090,6 @@
     }
     var nav = $('#tabs'), btns = Array.prototype.slice.call(nav.querySelectorAll('button'));
     var from = btns.indexOf(nav.querySelector('[aria-pressed=true]'));
-    if (pill) pill.classList.add('drag');
     return { btns: btns, from: from, to: next && from >= 0 ? from + step : -1, step: step, cur: cur, ghost: ghost, next: next, width: (cur.offsetWidth || innerWidth) + 28, dx: 0, wish: wish };
   }
   function dragTo(d, dx) {
@@ -1074,8 +1101,9 @@
   }
   // The pill follows the finger from one tab to the next.
   function pillBetween(a, b, p) {
-    pill.style.width = a.offsetWidth + (b.offsetWidth - a.offsetWidth) * p + 'px';
-    pill.style.transform = 'translateX(' + (a.offsetLeft + (b.offsetLeft - a.offsetLeft) * p) + 'px)';
+    pillW = a.offsetWidth + (b.offsetWidth - a.offsetWidth) * p;
+    pillX = a.offsetLeft + (b.offsetLeft - a.offsetLeft) * p;
+    paintPill();
   }
   function endDrag(d, commit) {
     var calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -1085,7 +1113,7 @@
       if (finished) return;
       finished = true;
       drag = null;
-      if (pill) pill.classList.remove('drag');
+      pillHold = null;
       d.cur.style.transform = '';
       if (d.ghost) d.ghost.remove();
       if (commit) {
@@ -1100,10 +1128,7 @@
     d.cur.style.transition = d.ghost ? ease : ease;
     if (d.ghost) d.ghost.style.transition = ease;
     requestAnimationFrame(function () {
-      if (pill) {
-        pill.classList.remove('drag');
-        if (d.to >= 0 && d.btns[d.to]) pillBetween(d.btns[d.from], d.btns[commit ? d.to : d.from], 1);
-      }
+      if (pill && d.to >= 0 && d.btns[d.to]) { pillHold = d.btns[commit ? d.to : d.from]; d.settling = true; followPill(); }
       d.cur.style.transform = 'translateX(' + to + 'px)';
       if (d.ghost) d.ghost.style.transform = 'translateX(' + (to + d.step * d.width) + 'px)';
     });
