@@ -1040,7 +1040,7 @@
       if (wish) fillWish(ghost, next.id, wishlist.slice().reverse());
       else fillLibrary(ghost, next.id, libAll());
     }
-    return { step: step, cur: cur, ghost: ghost, next: next, width: cur.offsetWidth || innerWidth, dx: 0, wish: wish };
+    return { step: step, cur: cur, ghost: ghost, next: next, width: (cur.offsetWidth || innerWidth) + 28, dx: 0, wish: wish };
   }
   function dragTo(d, dx) {
     // Pulling toward a tab that doesn't exist only stretches a little.
