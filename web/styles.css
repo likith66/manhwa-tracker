@@ -36,14 +36,13 @@ header #add { background: var(--ink); color: var(--bg); }
 .soft { color: var(--soft); }
 
 #top { position: sticky; top: 0; z-index: 6; margin: 0 -14px; padding: 0 14px; background: var(--bg); }
-#tabs { position: relative; display: flex; justify-content: space-between; align-items: center; gap: 2px; overflow-x: auto; scrollbar-width: none; margin: 0 -14px; padding: 8px 14px 10px; background: var(--bg); }
-#tabs button { flex: none; display: inline-flex; align-items: center; white-space: nowrap; height: 32px; padding: 0 10px; color: var(--soft); font-weight: 600; font-size: .85rem; border-radius: 16px; }
-#tabs button span { max-width: 0; min-width: 0; height: 20px; padding: 0; margin: 0; overflow: hidden; opacity: 0; display: inline-grid; place-items: center; border-radius: 10px; background: #00000030; font-size: .72rem; font-weight: 700; line-height: 1; transition: max-width .3s ease, margin .3s ease, padding .3s ease, opacity .3s ease; }
-#tabs button[aria-pressed="true"] span { max-width: 36px; min-width: 20px; padding: 0 6px; margin: 0 -4px 0 6px; opacity: 1; }
-#tabs button { position: relative; z-index: 1; }
+#tabs { position: relative; display: flex; gap: 0; overflow-x: auto; scrollbar-width: none; margin: 4px 0 10px; padding: 7px 4px 4px; border-radius: 22px; background: #1c1c22; }
+#tabs button { position: relative; z-index: 1; flex: 1 1 0; display: inline-flex; align-items: center; justify-content: center; white-space: nowrap; height: 32px; padding: 0 3px; color: var(--soft); font-weight: 600; font-size: .78rem; border-radius: 16px; }
+#tabs.many button { flex: none; padding: 0 14px; font-size: .85rem; }
 #tabs button[aria-pressed="true"] { color: #fff; }
-.pillbg { position: absolute; z-index: 0; top: 8px; left: 0; height: 32px; border-radius: 16px; background: #ff3355; pointer-events: none; }
-.feed { display: flow-root; }
+#tabs button span { position: absolute; top: -6px; right: -1px; min-width: 18px; height: 18px; padding: 0 5px; display: grid; place-items: center; border-radius: 9px; background: #fff; color: #ff3355; font-size: .68rem; font-weight: 800; line-height: 1; opacity: 0; transform: scale(.4); transition: opacity .2s ease, transform .25s cubic-bezier(.3, 1.5, .5, 1); pointer-events: none; }
+#tabs button[aria-pressed="true"] span { opacity: 1; transform: none; }
+.pillbg { position: absolute; z-index: 0; top: 7px; left: 0; height: 32px; border-radius: 16px; background: #ff3355; pointer-events: none; }
 header { position: relative; }
 header > :not(#finder) { transition: opacity .18s ease; }
 header.searching > :not(#finder) { opacity: 0; pointer-events: none; }

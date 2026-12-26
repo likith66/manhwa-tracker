@@ -347,6 +347,7 @@
       b.setAttribute('aria-pressed', String(d.on));
       b.onclick = d.go;
     });
+    nav.classList.toggle('many', defs.length > 6);
     slidePill(nav, !same);
   }
 
