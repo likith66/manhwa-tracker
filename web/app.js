@@ -1060,13 +1060,22 @@
       if (wish) fillWish(ghost, next.id, wishlist.slice().reverse());
       else fillLibrary(ghost, next.id, libAll());
     }
-    return { step: step, cur: cur, ghost: ghost, next: next, width: (cur.offsetWidth || innerWidth) + 28, dx: 0, wish: wish };
+    var nav = $('#tabs'), btns = Array.prototype.slice.call(nav.querySelectorAll('button'));
+    var from = btns.indexOf(nav.querySelector('[aria-pressed=true]'));
+    if (pill) pill.classList.add('drag');
+    return { btns: btns, from: from, to: next && from >= 0 ? from + step : -1, step: step, cur: cur, ghost: ghost, next: next, width: (cur.offsetWidth || innerWidth) + 28, dx: 0, wish: wish };
   }
   function dragTo(d, dx) {
     // Pulling toward a tab that doesn't exist only stretches a little.
     d.dx = d.next ? dx : dx * 0.25;
     d.cur.style.transform = 'translateX(' + d.dx + 'px)';
     if (d.ghost) d.ghost.style.transform = 'translateX(' + (d.dx + d.step * d.width) + 'px)';
+    if (pill && d.to >= 0 && d.btns[d.to]) pillBetween(d.btns[d.from], d.btns[d.to], Math.min(1, Math.abs(d.dx) / d.width));
+  }
+  // The pill follows the finger from one tab to the next.
+  function pillBetween(a, b, p) {
+    pill.style.width = a.offsetWidth + (b.offsetWidth - a.offsetWidth) * p + 'px';
+    pill.style.transform = 'translateX(' + (a.offsetLeft + (b.offsetLeft - a.offsetLeft) * p) + 'px)';
   }
   function endDrag(d, commit) {
     var calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -1076,6 +1085,7 @@
       if (finished) return;
       finished = true;
       drag = null;
+      if (pill) pill.classList.remove('drag');
       d.cur.style.transform = '';
       if (d.ghost) d.ghost.remove();
       if (commit) {
@@ -1090,6 +1100,10 @@
     d.cur.style.transition = d.ghost ? ease : ease;
     if (d.ghost) d.ghost.style.transition = ease;
     requestAnimationFrame(function () {
+      if (pill) {
+        pill.classList.remove('drag');
+        if (d.to >= 0 && d.btns[d.to]) pillBetween(d.btns[d.from], d.btns[commit ? d.to : d.from], 1);
+      }
       d.cur.style.transform = 'translateX(' + to + 'px)';
       if (d.ghost) d.ghost.style.transform = 'translateX(' + (to + d.step * d.width) + 'px)';
     });
