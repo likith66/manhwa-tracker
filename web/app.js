@@ -327,6 +327,13 @@
       { duration: 220, easing: 'cubic-bezier(.2, .8, .2, 1)' });
   }
 
+  function libAll() {
+    return items.map(function (item) { return { item: item, v: Logic.view(item, today()) }; })
+      .sort(function (a, b) {
+        return (b.v.date || '').localeCompare(a.v.date || '') || a.item.title.localeCompare(b.item.title);
+      });
+  }
+
   function render() {
     var library = page === 'library';
     $('#list').hidden = !library;
@@ -340,10 +347,7 @@
     $('#search').placeholder = library ? 'Search your titles' : 'Search titles or genres';
     if (page === 'schedule') return renderWeek();
     if (page === 'wishlist') return renderWish();
-    var all = items.map(function (item) { return { item: item, v: Logic.view(item, today()) }; })
-      .sort(function (a, b) {
-        return (b.v.date || '').localeCompare(a.v.date || '') || a.item.title.localeCompare(b.item.title);
-      });
+    var all = libAll();
     if (!tab && all.length) tab = all.some(function (x) { return inTab(x.v, 'unread'); }) ? 'unread' : 'all';
 
     var nav = $('#tabs');
@@ -356,11 +360,15 @@
       nav.appendChild(b);
     });
 
+    fillLibrary($('#list'), tab || 'all', all);
+  }
+
+  // Fill a container with one tab's titles (also used for the page that slides in beside a swipe).
+  function fillLibrary(list, t, all) {
     var q = $('#search').value.trim().toLowerCase();
     var shown = all.filter(function (x) {
-      return q ? x.item.title.toLowerCase().indexOf(q) !== -1 : inTab(x.v, tab || 'all'); // search looks everywhere
+      return q ? x.item.title.toLowerCase().indexOf(q) !== -1 : inTab(x.v, t); // search looks everywhere
     });
-    var list = $('#list');
     list.textContent = '';
     if (layout === 'list') {
       groups(shown).forEach(function (g) {
@@ -370,7 +378,7 @@
     } else {
       shown.forEach(function (x) { list.appendChild((layout === 'cards' ? card : poster)(x.item, x.v)); });
     }
-    if (!shown.length) list.appendChild(sticker(q ? 'Nothing here by that name.' : EMPTY[tab || 'all'], q ? 'search' : tab === 'unread' ? 'updates' : tab || 'all'));
+    if (!shown.length) list.appendChild(sticker(q ? 'Nothing here by that name.' : EMPTY[t], q ? 'search' : t === 'unread' ? 'updates' : t));
   }
 
   /* ---------- wishlist ---------- */
@@ -439,16 +447,20 @@
       b.onclick = function () { wishGenre = g; render(); };
       nav.appendChild(b);
     });
+    fillWish(box, wishGenre, all);
+  }
+  function fillWish(box, genre, all) {
+    box.textContent = '';
     var q = $('#search').value.trim().toLowerCase();
     var shown = all.filter(function (i) {
       var info = wishAbout(i), hay = [i.title].concat(info.genres || [], info.tags || []).join(' ').toLowerCase();
-      return (!wishGenre || (info.genres || []).indexOf(wishGenre) !== -1) && (!q || hay.indexOf(q) !== -1);
+      return (!genre || (info.genres || []).indexOf(genre) !== -1) && (!q || hay.indexOf(q) !== -1);
     });
     shown.forEach(function (i) { box.appendChild(wishLayout === 'wall' ? wishPoster(i) : wishRow(i)); });
     if (!shown.length) {
       var words = !wishReady && !demo ? 'Update Code.gs in Apps Script to use the wishlist.'
-        : q || wishGenre ? 'Nothing here that matches.' : 'Nothing here. Add a title you want to read!';
-      box.appendChild(sticker(words, q || wishGenre ? 'search' : 'wishlist'));
+        : q || genre ? 'Nothing here that matches.' : 'Nothing here. Add a title you want to read!';
+      box.appendChild(sticker(words, q || genre ? 'search' : 'wishlist'));
     }
   }
 
@@ -998,33 +1010,105 @@
   };
 
   // Swipe the page sideways to move to the neighbouring tab (or day, on the schedule).
-  var touch = null;
+  // On the library and wishlist the neighbouring tab is dragged in beside the finger and
+  // snaps in or back depending on how far it was pulled.
+  var touch = null, drag = null;
   document.addEventListener('touchstart', function (e) {
     var t = e.touches[0];
     touch = e.touches.length === 1 && !e.target.closest('#tabs, .days, input, textarea, select, dialog, #views, #settings, header')
-      ? { x: t.clientX, y: t.clientY } : null;
+      ? { x: t.clientX, y: t.clientY, at: Date.now() } : null;
+    if (drag && drag.done) drag.done();
   }, { passive: true });
+
+  function neighbour(step) {
+    if (page === 'wishlist') {
+      var at = wishTabs.indexOf(wishGenre) + step;
+      return at >= 0 && at < wishTabs.length ? { id: wishTabs[at] } : null;
+    }
+    var ids = TABS.map(function (t) { return t[0]; }), here = ids.indexOf(tab || 'all') + step;
+    return here >= 0 && here < ids.length ? { id: ids[here] } : null;
+  }
+  function startDrag(step) {
+    var wish = page === 'wishlist', cur = $(wish ? '#wishes' : '#list'), next = neighbour(step);
+    var ghost = null;
+    if (next) {
+      ghost = cur.cloneNode(false);
+      ghost.removeAttribute('id');
+      ghost.classList.add('ghost');
+      ghost.style.cssText = 'position:absolute;margin:0;pointer-events:none;top:' + cur.offsetTop + 'px;left:' + cur.offsetLeft + 'px;width:' + cur.offsetWidth + 'px';
+      cur.parentNode.insertBefore(ghost, cur.nextSibling);
+      if (wish) fillWish(ghost, next.id, wishlist.slice().reverse());
+      else fillLibrary(ghost, next.id, libAll());
+    }
+    return { step: step, cur: cur, ghost: ghost, next: next, width: cur.offsetWidth || innerWidth, dx: 0, wish: wish };
+  }
+  function dragTo(d, dx) {
+    // Pulling toward a tab that doesn't exist only stretches a little.
+    d.dx = d.next ? dx : dx * 0.25;
+    d.cur.style.transform = 'translateX(' + d.dx + 'px)';
+    if (d.ghost) d.ghost.style.transform = 'translateX(' + (d.dx + d.step * d.width) + 'px)';
+  }
+  function endDrag(d, commit) {
+    var calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
+    var to = commit ? -d.step * d.width : 0, ms = calm ? 0 : 200;
+    var finished = false;
+    function finish() {
+      if (finished) return;
+      finished = true;
+      drag = null;
+      d.cur.style.transform = '';
+      if (d.ghost) d.ghost.remove();
+      if (commit) {
+        if (d.wish) wishGenre = d.next.id; else tab = d.next.id;
+        render();
+        var on = document.querySelector('#tabs [aria-pressed=true]');
+        if (on && on.scrollIntoView) on.scrollIntoView({ block: 'nearest', inline: 'center' });
+      }
+    }
+    d.done = finish;
+    var ease = 'transform ' + ms + 'ms cubic-bezier(.2, .8, .2, 1)';
+    d.cur.style.transition = d.ghost ? ease : ease;
+    if (d.ghost) d.ghost.style.transition = ease;
+    requestAnimationFrame(function () {
+      d.cur.style.transform = 'translateX(' + to + 'px)';
+      if (d.ghost) d.ghost.style.transform = 'translateX(' + (to + d.step * d.width) + 'px)';
+    });
+    setTimeout(function () { d.cur.style.transition = ''; finish(); }, ms + 30);
+  }
+
+  document.addEventListener('touchmove', function (e) {
+    if (!touch || page === 'schedule' || !e.touches.length) return;
+    var t = e.touches[0], dx = t.clientX - touch.x, dy = t.clientY - touch.y;
+    if (!drag) {
+      if (Math.abs(dx) < 12 || Math.abs(dx) < Math.abs(dy) * 1.5) return;
+      drag = startDrag(dx < 0 ? 1 : -1);
+    }
+    // Pulling back past the start just closes the gap instead of flipping sides.
+    if (dx * drag.step > 0) dx = 0;
+    dragTo(drag, dx);
+  }, { passive: true });
+
   document.addEventListener('touchend', function (e) {
     if (!touch) return;
     var t = e.changedTouches[0], dx = t.clientX - touch.x, dy = t.clientY - touch.y;
+    var fast = Math.abs(dx) / Math.max(1, Date.now() - touch.at) > 0.5;
     touch = null;
-    if (Math.abs(dx) < 60 || Math.abs(dx) < Math.abs(dy) * 1.5) return; // a scroll, not a swipe
-    var step = dx < 0 ? 1 : -1, moved = false;
-    if (page === 'schedule') {
-      var day = dayShown + step;
-      if (day >= 0 && day <= 6) { dayShown = day; moved = true; }
-    } else if (page === 'wishlist') {
-      var at = wishTabs.indexOf(wishGenre) + step;
-      if (at >= 0 && at < wishTabs.length) { wishGenre = wishTabs[at]; moved = true; }
-    } else {
-      var ids = TABS.map(function (t) { return t[0]; }), here = ids.indexOf(tab || 'all') + step;
-      if (here >= 0 && here < ids.length) { tab = ids[here]; moved = true; }
+    if (drag) {
+      var far = Math.abs(drag.dx) > drag.width * 0.3 || (fast && Math.abs(drag.dx) > 30);
+      endDrag(drag, !!(far && drag.next));
+      return;
     }
-    if (!moved) return;
+    if (page !== 'schedule' || Math.abs(dx) < 60 || Math.abs(dx) < Math.abs(dy) * 1.5) return; // a scroll, not a swipe
+    var day = dayShown + (dx < 0 ? 1 : -1);
+    if (day < 0 || day > 6) return;
+    dayShown = day;
     render();
-    if (page !== 'schedule') slideIn($(page === 'wishlist' ? '#wishes' : '#list'), step, true); // fade only: nothing on the page moves
-    var on = document.querySelector('#tabs [aria-pressed=true], .days [aria-pressed=true]');
+    var on = document.querySelector('.days [aria-pressed=true]');
     if (on && on.scrollIntoView) on.scrollIntoView({ block: 'nearest', inline: 'center' });
+  }, { passive: true });
+  document.addEventListener('touchcancel', function () {
+    touch = null;
+    if (drag) endDrag(drag, false);
   }, { passive: true });
 
   /* ---------- layout switcher ---------- */
