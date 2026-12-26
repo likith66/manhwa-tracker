@@ -327,6 +327,24 @@
       { duration: 220, easing: 'cubic-bezier(.2, .8, .2, 1)' });
   }
 
+  // One red pill that glides to whichever tab is chosen.
+  var pill = null;
+  function slidePill(nav) {
+    if (!pill) { pill = el('i', 'pillbg'); pill.setAttribute('aria-hidden', 'true'); }
+    var on = nav.querySelector('[aria-pressed=true]');
+    var fresh = pill.dataset.page !== page;
+    nav.insertBefore(pill, nav.firstChild);
+    if (!on) { pill.style.opacity = 0; return; }
+    function place() { pill.style.width = on.offsetWidth + 'px'; pill.style.transform = 'translateX(' + on.offsetLeft + 'px)'; pill.style.opacity = 1; }
+    if (fresh || matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      pill.style.transition = 'none'; place(); pill.offsetWidth; pill.style.transition = '';
+    } else {
+      pill.offsetWidth; // the pill keeps its old spot across the rebuild, so this change is animated
+      place();
+    }
+    pill.dataset.page = page;
+  }
+
   function libAll() {
     return items.map(function (item) { return { item: item, v: Logic.view(item, today()) }; })
       .sort(function (a, b) {
@@ -360,6 +378,7 @@
       nav.appendChild(b);
     });
 
+    slidePill(nav);
     fillLibrary($('#list'), tab || 'all', all);
   }
 
@@ -447,6 +466,7 @@
       b.onclick = function () { wishGenre = g; render(); };
       nav.appendChild(b);
     });
+    slidePill(nav);
     fillWish(box, wishGenre, all);
   }
   function fillWish(box, genre, all) {
