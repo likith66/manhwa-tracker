@@ -23,7 +23,6 @@
     clearTimeout(toastTimer);
     toastTimer = setTimeout(function () { toast.hidden = true; }, 6000);
   }
-  function busy(on) { $('#gear').classList.toggle('busy', on); }
   function today() {
     var d = new Date();
     return new Date(d - d.getTimezoneOffset() * 60000).toISOString().slice(0, 10);
@@ -64,7 +63,6 @@
     items = store('cache') || [];
     wishlist = store('wcache') || [];
     render();
-    busy(false);
     // Only offer "Check now" when the script is able to start a fetch.
     fetch(API).then(function (r) { return r.json(); })
       .then(function (r) { $('#check').hidden = demo || !r.canStartFetch; })
@@ -97,7 +95,7 @@
     var due = Object.keys(before);
     if (!due.length) return hideLoading();
     var run = checking = Date.now();
-    function stop(text) { checking = 0; busy(false); hideLoading(); note(text); }
+    function stop(text) { checking = 0; hideLoading(); note(text); }
 
     function poll() {
       if (checking !== run) return; // signed out or restarted
@@ -124,7 +122,6 @@
       }).catch(function (e) { stop('Stopped checking: ' + e.message); });
     }
 
-    busy(true);
     saving.then(function () { return api('refresh', { all: !!everything }); }).then(function (r) {
       if (!r.started) return stop();
       setTimeout(poll, POLL_MS);
@@ -332,7 +329,10 @@
 
   function render() {
     var library = page === 'library';
-    $('#list').hidden = $('#views').hidden = !library;
+    $('#list').hidden = !library;
+    $('#views').hidden = page === 'schedule';
+    applyLayout();
+    showLast();
     $('#tabs').hidden = $('#find').hidden = page === 'schedule';
     if (page === 'schedule' && !$('#finder').hidden) searchBox(false);
     $('#week').hidden = page !== 'schedule';
@@ -350,7 +350,7 @@
     nav.textContent = '';
     TABS.forEach(function (t) {
       var b = el('button', '', t[1]);
-      b.appendChild(el('span', '', String(all.filter(function (x) { return inTab(x.v, t[0]); }).length)));
+      if (tab === t[0]) b.appendChild(el('span', '', String(all.filter(function (x) { return inTab(x.v, t[0]); }).length)));
       b.setAttribute('aria-pressed', String(tab === t[0]));
       b.onclick = function () { tab = t[0]; render(); };
       nav.appendChild(b);
@@ -406,6 +406,20 @@
     b.appendChild(text);
     return b;
   }
+  function wishPoster(item) {
+    var info = wishAbout(item);
+    var b = el('button', 'poster');
+    b.type = 'button';
+    b.onclick = function () { openWish(item); };
+    var c = cover(item, { cover: info.cover });
+    var pill = wishChips(info).firstChild;
+    if (pill) { pill.classList.add('pill'); c.appendChild(pill); }
+    var shade = el('span', 'shade');
+    shade.appendChild(el('strong', '', item.title));
+    c.appendChild(shade);
+    b.appendChild(c);
+    return b;
+  }
   function renderWish() {
     var box = $('#wishes');
     box.textContent = '';
@@ -420,7 +434,7 @@
     nav.hidden = !genres.length;
     [null].concat(genres).forEach(function (g) {
       var b = el('button', '', g || 'All');
-      b.appendChild(el('span', '', String(g ? counts[g] : all.length)));
+      if (wishGenre === g) b.appendChild(el('span', '', String(g ? counts[g] : all.length)));
       b.setAttribute('aria-pressed', String(wishGenre === g));
       b.onclick = function () { wishGenre = g; render(); };
       nav.appendChild(b);
@@ -430,7 +444,7 @@
       var info = wishAbout(i), hay = [i.title].concat(info.genres || [], info.tags || []).join(' ').toLowerCase();
       return (!wishGenre || (info.genres || []).indexOf(wishGenre) !== -1) && (!q || hay.indexOf(q) !== -1);
     });
-    shown.forEach(function (i) { box.appendChild(wishRow(i)); });
+    shown.forEach(function (i) { box.appendChild(wishLayout === 'wall' ? wishPoster(i) : wishRow(i)); });
     if (!shown.length) {
       var words = !wishReady && !demo ? 'Update Code.gs in Apps Script to use the wishlist.'
         : q || wishGenre ? 'Nothing here that matches.' : 'Nothing here. Add a title you want to read!';
@@ -1015,15 +1029,33 @@
 
   /* ---------- layout switcher ---------- */
 
+  var wishLayout = store('wview') === 'wall' ? 'wall' : 'list';
   function setLayout(name) {
-    layout = VIEWS[name] ? name : 'wall';
-    document.body.dataset.view = layout;
-    $('meta[name=theme-color]').content = VIEWS[layout];
+    var wish = page === 'wishlist';
+    if (wish) wishLayout = name === 'wall' ? 'wall' : 'list';
+    else layout = VIEWS[name] ? name : 'wall';
+    var now = wish ? wishLayout : layout;
+    document.body.dataset.view = now;
+    $('meta[name=theme-color]').content = VIEWS[now];
+    $('#views').classList.toggle('two', wish);
     Array.prototype.forEach.call(document.querySelectorAll('#viewMenu button'), function (b) {
-      var on = b.dataset.view === layout;
+      var on = b.dataset.view === now;
+      b.hidden = wish && b.dataset.view === 'cards';
       b.setAttribute('aria-checked', String(on));
       if (on) $('#viewToggle').innerHTML = b.querySelector('svg').outerHTML;
     });
+  }
+  function applyLayout() { setLayout(page === 'wishlist' ? wishLayout : layout); }
+  function showLast() {
+    var t = 0;
+    items.concat(wishlist).forEach(function (i) { var d = Date.parse(i.checkedAt); if (d > t) t = d; });
+    var p = $('#last');
+    p.hidden = !t;
+    if (!t) return;
+    var mins = Math.max(0, Math.round((Date.now() - t) / 60000));
+    p.textContent = mins < 2 ? 'Checked just now' : mins < 60 ? 'Checked ' + mins + ' min ago'
+      : mins < 1440 ? 'Checked ' + Math.round(mins / 60) + ' h ago' : 'Checked ' + Math.round(mins / 1440) + ' d ago';
+    p.title = new Date(t).toLocaleString();
   }
   // The circle opens into the three choices, then shrinks back.
   function showMenu(open) {
@@ -1039,7 +1071,7 @@
   Array.prototype.forEach.call(document.querySelectorAll('#viewMenu button'), function (b) {
     b.onclick = function () {
       setLayout(b.dataset.view);
-      store('view', layout);
+      if (page === 'wishlist') store('wview', wishLayout); else store('view', layout);
       showMenu(false);
       render();
       $('#viewToggle').focus();

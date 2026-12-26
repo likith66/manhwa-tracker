@@ -29,9 +29,6 @@ header .round { flex: 0 0 40px; width: 40px; height: 40px; padding: 0; display: 
 header #add { background: var(--ink); color: var(--bg); }
 #add svg { stroke-width: 2.6; }
 #settings { position: relative; flex: 0 0 40px; }
-#gear.busy svg { animation: turn 2s linear infinite; stroke: var(--hot); }
-@keyframes turn { to { transform: rotate(1turn); } }
-@media (prefers-reduced-motion: reduce) { #gear.busy svg { animation: none; } }
 #menu { position: absolute; z-index: 6; top: 48px; right: 0; width: 230px; padding: 6px; background: var(--panel); border: 1px solid var(--line); border-radius: 18px; box-shadow: 0 12px 32px #000a; }
 #menu button { display: block; width: 100%; padding: 11px 12px; border-radius: 12px; text-align: left; font-weight: 600; }
 #menu button:hover, #menu button:active { background: var(--line); }
@@ -63,7 +60,7 @@ header #find svg { fill: none; stroke: currentColor; stroke-width: 2; stroke-lin
 .pill.done { background: #6fe0ae; }
 
 /* wall */
-[data-view="wall"] #list { display: grid; grid-template-columns: repeat(auto-fill, minmax(112px, 1fr)); gap: 2px; margin: 0 -14px; }
+[data-view="wall"] #list, [data-view="wall"] #wishes { display: grid; grid-template-columns: repeat(auto-fill, minmax(112px, 1fr)); gap: 2px; margin: 0 -14px; }
 .poster { min-width: 0; text-align: left; color: #fff; }
 .poster .cover { display: grid; width: 100%; }
 .poster .pill { position: absolute; top: 6px; left: 6px; z-index: 1; height: 21px; display: inline-flex; align-items: center; }
@@ -235,3 +232,9 @@ progress { width: 100%; height: 10px; margin-bottom: 12px; accent-color: var(--h
 #wish .actions #wSure { margin-left: auto; padding: 11px 26px; border-radius: 99px; background: var(--hot); color: #fff; font-weight: 700; }
 #wish .actions #wKeep { padding: 11px 22px; border-radius: 99px; background: var(--line); font-weight: 600; }
 .tag.dim { color: var(--soft); background: transparent; }
+
+#views.open.two { width: 156px; }
+#views.two #viewMenu { flex-basis: 156px; }
+#wishes .nothing { grid-column: 1 / -1; }
+#last { color: var(--soft); }
+#last:not([hidden]) + p { border-top: 0; margin-top: 0; padding-top: 0; }
