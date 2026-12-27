@@ -327,12 +327,6 @@
   }
 
   // Tab buttons stay in place between renders, so only the pill and the count change.
-  function setCount(n) {
-    var c = $('#count');
-    if (c.textContent === n) return;
-    c.textContent = n;
-    if (c.animate) c.animate([{ transform: 'scale(.6)' }, { transform: 'scale(1.12)' }, { transform: 'none' }], { duration: 260, easing: 'ease-out' });
-  }
   function setTabs(nav, defs) {
     var btns = Array.prototype.slice.call(nav.querySelectorAll('button'));
     var same = btns.length === defs.length && btns.every(function (b, i) { return b.dataset.l === defs[i].label && b.dataset.page === page; });
@@ -347,7 +341,6 @@
     }
     defs.forEach(function (d, i) {
       var b = btns[i];
-      if (d.on) setCount(d.count);
       b.setAttribute('aria-pressed', String(d.on));
       b.onclick = d.go;
     });
@@ -402,7 +395,7 @@
     $('#views').hidden = page === 'schedule';
     applyLayout();
     showLast();
-    $('#tabs').hidden = $('#find').hidden = $('#count').hidden = page === 'schedule';
+    $('#tabs').hidden = $('#find').hidden = page === 'schedule';
     if (page === 'schedule' && !$('#finder').hidden) searchBox(false);
     $('#week').hidden = page !== 'schedule';
     $('#wishes').hidden = page !== 'wishlist';
@@ -1183,6 +1176,8 @@
     if (wish) wishLayout = name === 'wall' ? 'wall' : 'list';
     else layout = VIEWS[name] ? name : 'wall';
     var now = wish ? wishLayout : layout;
+    if (setLayout.key === now + wish) return;
+    setLayout.key = now + wish;
     document.body.dataset.view = now;
     $('meta[name=theme-color]').content = VIEWS[now];
     $('#views').classList.toggle('two', wish);
