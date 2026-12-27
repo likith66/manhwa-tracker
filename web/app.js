@@ -1081,7 +1081,7 @@
       ghost = cur.cloneNode(false);
       ghost.removeAttribute('id');
       ghost.classList.add('ghost');
-      ghost.style.cssText = 'position:absolute;margin:0;pointer-events:none;top:' + cur.offsetTop + 'px;left:' + cur.offsetLeft + 'px;width:' + cur.offsetWidth + 'px';
+      ghost.style.cssText = 'position:absolute;margin:0;pointer-events:none;top:' + cur.offsetTop + 'px;left:' + cur.offsetLeft + 'px;width:' + cur.offsetWidth + 'px;overflow:hidden;max-height:' + Math.max(cur.offsetHeight, innerHeight - cur.getBoundingClientRect().top) + 'px';
       cur.parentNode.insertBefore(ghost, cur.nextSibling);
       if (wish) fillWish(ghost, next.id, wishlist.slice().reverse());
       else fillLibrary(ghost, next.id, libAll());

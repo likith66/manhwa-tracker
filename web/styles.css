@@ -95,7 +95,7 @@ h3 { margin: 18px 0 2px; font-size: .82rem; font-weight: 600; color: var(--soft)
 a { color: var(--read); }
 
 /* layout switcher */
-#views { position: fixed; z-index: 5; right: max(16px, calc(50vw - 364px)); bottom: calc(18px + env(safe-area-inset-bottom)); display: flex; justify-content: flex-end; overflow: hidden; width: 56px; height: 56px; border-radius: 28px; background: #fff; color: #111; box-shadow: 0 6px 24px #0007; transition: width .25s ease, height .25s ease; }
+#views { position: fixed; will-change: transform; transform: translateZ(0); z-index: 5; right: max(16px, calc(50vw - 364px)); bottom: calc(18px + env(safe-area-inset-bottom)); display: flex; justify-content: flex-end; overflow: hidden; width: 56px; height: 56px; border-radius: 28px; background: #fff; color: #111; box-shadow: 0 6px 24px #0007; transition: width .25s ease, height .25s ease; }
 #views.open { width: 228px; height: 68px; border-radius: 34px; }
 #views svg { width: 22px; height: 22px; fill: currentColor; }
 #viewToggle { flex: 0 0 56px; height: 56px; display: grid; place-items: center; }
