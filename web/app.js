@@ -389,7 +389,19 @@
       });
   }
 
+  // Switching to a shorter tab must not shrink the page: the browser would clamp the scroll
+  // position and slide its address bar and everything fixed on screen. So the page keeps the
+  // tallest height seen while the same view is open.
+  var keepKey = '', keepH = 0;
+  function keepHeight() {
+    var key = [page, page === 'wishlist' ? wishLayout : layout, $('#search').value, items.length, wishlist.length].join('|');
+    if (key !== keepKey) { keepKey = key; keepH = 0; document.body.style.minHeight = ''; }
+    keepH = Math.max(keepH, document.documentElement.scrollHeight);
+    document.body.style.minHeight = keepH + 'px';
+  }
+
   function render() {
+    keepHeight();
     var library = page === 'library';
     $('#list').hidden = !library;
     $('#views').hidden = page === 'schedule';
