@@ -1081,7 +1081,9 @@
       ghost = cur.cloneNode(false);
       ghost.removeAttribute('id');
       ghost.classList.add('ghost');
-      ghost.style.cssText = 'position:absolute;margin:0;pointer-events:none;top:' + cur.offsetTop + 'px;left:' + cur.offsetLeft + 'px;width:' + cur.offsetWidth + 'px;overflow:hidden;max-height:' + Math.max(cur.offsetHeight, innerHeight - cur.getBoundingClientRect().top) + 'px';
+      // Fixed, so the incoming list never changes the page's own height or width.
+      var r = cur.getBoundingClientRect();
+      ghost.style.cssText = 'position:fixed;z-index:1;margin:0;align-content:start;overflow:hidden;pointer-events:none;top:' + r.top + 'px;left:' + r.left + 'px;width:' + r.width + 'px;height:' + Math.max(0, innerHeight - r.top) + 'px';
       cur.parentNode.insertBefore(ghost, cur.nextSibling);
       if (wish) fillWish(ghost, next.id, wishlist.slice().reverse());
       else fillLibrary(ghost, next.id, libAll());
