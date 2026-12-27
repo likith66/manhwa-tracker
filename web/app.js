@@ -1076,21 +1076,24 @@
   }
   function startDrag(step) {
     var wish = page === 'wishlist', cur = $(wish ? '#wishes' : '#list'), next = neighbour(step);
-    var ghost = null;
+    var ghost = null, clip = null;
     if (next) {
       ghost = cur.cloneNode(false);
       ghost.removeAttribute('id');
       ghost.classList.add('ghost');
       // Fixed, so the incoming list never changes the page's own height or width.
       var r = cur.getBoundingClientRect();
-      ghost.style.cssText = 'position:fixed;z-index:1;margin:0;align-content:start;overflow:hidden;pointer-events:none;top:' + r.top + 'px;left:' + r.left + 'px;width:' + r.width + 'px;height:' + Math.max(0, innerHeight - r.top) + 'px';
-      cur.parentNode.insertBefore(ghost, cur.nextSibling);
+      ghost.style.cssText = 'position:absolute;top:0;left:0;width:100%;margin:0;align-content:start;pointer-events:none';
+      clip = document.createElement('div');
+      clip.style.cssText = 'position:fixed;z-index:1;overflow:hidden;pointer-events:none;top:' + r.top + 'px;left:' + r.left + 'px;width:' + r.width + 'px;height:' + Math.max(0, innerHeight - r.top) + 'px';
+      clip.appendChild(ghost);
+      cur.parentNode.insertBefore(clip, cur.nextSibling);
       if (wish) fillWish(ghost, next.id, wishlist.slice().reverse());
       else fillLibrary(ghost, next.id, libAll());
     }
     var nav = $('#tabs'), btns = Array.prototype.slice.call(nav.querySelectorAll('button'));
     var from = btns.indexOf(nav.querySelector('[aria-pressed=true]'));
-    return { btns: btns, from: from, to: next && from >= 0 ? from + step : -1, step: step, cur: cur, ghost: ghost, next: next, width: (cur.offsetWidth || innerWidth) + 28, dx: 0, wish: wish };
+    return { btns: btns, from: from, to: next && from >= 0 ? from + step : -1, step: step, cur: cur, ghost: ghost, clip: clip, next: next, width: (cur.offsetWidth || innerWidth) + 28, dx: 0, wish: wish };
   }
   function dragTo(d, dx) {
     // Pulling toward a tab that doesn't exist only stretches a little.
@@ -1115,7 +1118,7 @@
       drag = null;
       pillHold = null;
       d.cur.style.transform = '';
-      if (d.ghost) d.ghost.remove();
+      if (d.clip) d.clip.remove();
       if (commit) {
         if (d.wish) wishGenre = d.next.id; else tab = d.next.id;
         render();
