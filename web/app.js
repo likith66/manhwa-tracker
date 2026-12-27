@@ -389,19 +389,7 @@
       });
   }
 
-  // Switching to a shorter tab must not shrink the page: the browser would clamp the scroll
-  // position and slide its address bar and everything fixed on screen. So the page keeps the
-  // tallest height seen while the same view is open.
-  var keepKey = '', keepH = 0;
-  function keepHeight() {
-    var key = [page, page === 'wishlist' ? wishLayout : layout, $('#search').value, items.length, wishlist.length].join('|');
-    if (key !== keepKey) { keepKey = key; keepH = 0; document.body.style.minHeight = ''; }
-    keepH = Math.max(keepH, document.documentElement.scrollHeight);
-    document.body.style.minHeight = keepH + 'px';
-  }
-
   function render() {
-    keepHeight();
     var library = page === 'library';
     $('#list').hidden = !library;
     $('#views').hidden = page === 'schedule';
@@ -1160,7 +1148,9 @@
     // Pulling back past the start just closes the gap instead of flipping sides.
     if (dx * drag.step > 0) dx = 0;
     dragTo(drag, dx);
-  }, { passive: true });
+    // While dragging sideways the page itself must not scroll, or the browser bars slide.
+    if (e.cancelable) e.preventDefault();
+  }, { passive: false });
 
   document.addEventListener('touchend', function (e) {
     if (!touch) return;
