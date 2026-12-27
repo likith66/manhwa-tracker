@@ -5,7 +5,7 @@ body[data-view="cards"] { --bg: #101014; --panel: #1c1c22; }
 html, body { overscroll-behavior-x: none; touch-action: pan-y; }
 * { scrollbar-width: none; }
 *::-webkit-scrollbar { display: none; }
-body { position: relative; overflow-x: clip; margin: 0 auto; max-width: 760px; min-height: 100dvh; padding: 0 14px 90px; font: 15px/1.4 Inter, system-ui, sans-serif; color: var(--ink); background: var(--bg); }
+body { position: relative; overflow-x: clip; margin: 0 auto; max-width: 760px; min-height: 100vh; min-height: 100lvh; padding: 0 14px 90px; font: 15px/1.4 Inter, system-ui, sans-serif; color: var(--ink); background: var(--bg); }
 html:has(body) { background: #000; }
 html:has(body[data-view="cards"]) { background: #101014; }
 button, input, select, textarea { font: inherit; color: inherit; }
